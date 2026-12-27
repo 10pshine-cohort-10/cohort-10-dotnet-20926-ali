@@ -58,6 +58,7 @@ try
             // Browsers cannot set headers on a WebSocket, so the hub takes the token from the query.
             options.Events = new JwtBearerEvents
             {
+                OnTokenValidated = CurrentRole.CheckAsync,
                 OnMessageReceived = context =>
                 {
                     var token = context.Request.Query["access_token"];

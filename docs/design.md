@@ -94,7 +94,7 @@ All routes except register, login and health need a bearer token.
 
 ## Cross-cutting
 
-- **Authentication:** JWT signed with HMAC SHA-256; the key comes from user secrets or `Jwt__Key`.
+- **Authentication:** JWT signed with HMAC SHA-256; the key comes from user secrets or `Jwt__Key`. A token is refused once the user's stored role differs from the one in it.
 - **First admin:** created at startup from `Admin:Email` and `Admin:Password`, if set.
 - **Rate limit:** 10 sign-in calls per minute per address, then `429`.
 - **Errors:** one middleware maps `AppException` types to 400, 401, 403, 404 and 409; anything else is 500 without details outside Development.

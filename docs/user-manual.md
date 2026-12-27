@@ -87,7 +87,7 @@ The dashboard, task list and task detail refresh by themselves when someone chan
 ## Administration
 Admins have an extra **Admin** page.
 
-- **Users:** change a role. It applies at that person's next login. You cannot change your own.
+- **Users:** change a role. It applies at once: that person is asked to sign in again. You cannot change your own.
 - **Categories:** add, rename or delete. Tasks in a deleted category are kept.
 
 ![Admin](images/admin.png)
