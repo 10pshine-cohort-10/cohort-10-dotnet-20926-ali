@@ -30,7 +30,11 @@ export function saveSession({ token, expiresAt, userId, fullName, email, role })
 }
 
 export function clearSession() {
-  localStorage.removeItem(STORAGE_KEY)
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // Storage may be blocked; the user still has to be signed out in memory.
+  }
   update(null)
 }
 

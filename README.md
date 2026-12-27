@@ -76,9 +76,9 @@ Not on Windows? Run SQL Server in Docker and override the connection string with
 ```bash
 docker run -e "ACCEPT_EULA=Y" -e "MSSQL_SA_PASSWORD=<YourStrong!Passw0rd>" -p 1433:1433 -d mcr.microsoft.com/mssql/server:2022-latest
 
-cd src/TaskManagement.Api
-dotnet user-secrets init
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost,1433;Database=TaskManagementDb;User Id=sa;Password=<YourStrong!Passw0rd>;TrustServerCertificate=True"
+# from backend/
+dotnet user-secrets init --project src/TaskManagement.Api
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=localhost,1433;Database=TaskManagementDb;User Id=sa;Password=<YourStrong!Passw0rd>;TrustServerCertificate=True" --project src/TaskManagement.Api
 ```
 
 ### 2. Set the JWT signing key
@@ -160,10 +160,12 @@ cd backend
 dotnet test
 
 cd ../frontend
+npm ci
 npm test
 ```
 
-The same checks run in GitHub Actions on every push and pull request.
+The same checks run in GitHub Actions on pushes to `main`, `develop` and `feature/**` branches,
+and on pull requests into `main` or `develop`.
 
 ## Running the frontend
 
