@@ -214,6 +214,18 @@ public class ApiEndpointTests(ApiFactory factory)
     }
 
     [Fact]
+    public async Task RoleChange_EndsTheOldToken()
+    {
+        var admin = await SignInAsAdminAsync();
+        var (client, userId) = await SignUpAsync("changed@example.com");
+
+        await admin.PutAsJsonAsync($"/api/users/{userId}/role", new { role = "Admin" });
+        var response = await client.GetAsync("/api/users/me");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Login_TooOften_IsRateLimited()
     {
         using var limited = factory.WithWebHostBuilder(b => b.UseSetting("RateLimiting:AuthPerMinute", "2"));
