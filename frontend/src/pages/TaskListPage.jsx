@@ -14,6 +14,7 @@ export default function TaskListPage() {
   const [result, setResult] = useState(null)
   const [error, setError] = useState(null)
   const [lookups, setLookups] = useState({ users: [], categories: [] })
+  const [lookupError, setLookupError] = useState(null)
   const page = Number(params.get('page')) || 1
   const query = params.toString()
   // Both grow when the list is out of date: a change elsewhere, or an import here.
@@ -24,7 +25,7 @@ export default function TaskListPage() {
     let cancelled = false
     Promise.all([lookupsApi.users(), lookupsApi.categories()])
       .then(([users, categories]) => !cancelled && setLookups({ users, categories }))
-      .catch((err) => !cancelled && setError(err.message))
+      .catch((err) => !cancelled && setLookupError(err.message))
     return () => {
       cancelled = true
     }
@@ -98,6 +99,7 @@ export default function TaskListPage() {
         onImported={() => setImports((n) => n + 1)}
       />
 
+      {lookupError && <p className="error" role="alert">Filter lists could not be loaded: {lookupError}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {!result && !error && <p className="muted">Loading…</p>}
       {result?.total === 0 && (

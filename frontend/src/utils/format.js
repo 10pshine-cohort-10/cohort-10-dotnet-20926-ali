@@ -6,7 +6,11 @@ export const statusLabel = (status) => (status === 'InProgress' ? 'In progress' 
 // Due dates are calendar days ("2027-01-11"), so they are read as local, not UTC.
 const toLocalDate = (day) => {
   const [year, month, date] = day.split('-').map(Number)
-  return new Date(year, month - 1, date)
+  const local = new Date(0)
+  // setFullYear, unlike the Date constructor, does not read years 0-99 as 19xx.
+  local.setFullYear(year, month - 1, date)
+  local.setHours(0, 0, 0, 0)
+  return local
 }
 
 export const formatDay = (day) => (day ? toLocalDate(day).toLocaleDateString() : '—')
