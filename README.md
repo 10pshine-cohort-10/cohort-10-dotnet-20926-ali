@@ -76,11 +76,11 @@ For SQL Server Express, set the connection string to
 
 ```bash
 cd backend && dotnet test          # unit, data access and API tests
-cd frontend && npm test            # screen and client tests
+cd frontend && npm ci && npm test  # screen and client tests
 cd frontend && npm run e2e         # browser tests; the API must be running
 ```
 
-See the [test plan](docs/test-plan.md). GitHub Actions runs all of them on every push.
+See the [test plan](docs/test-plan.md). GitHub Actions runs all of them on pushes to `main`, `develop` and `feature/**` and on pull requests into `main` or `develop`.
 
 ## Code quality
 
