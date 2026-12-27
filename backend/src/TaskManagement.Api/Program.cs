@@ -54,6 +54,7 @@ try
                 ValidateLifetime = true,
                 ClockSkew = TimeSpan.FromMinutes(1)
             };
+            options.Events = new JwtBearerEvents { OnTokenValidated = CurrentRole.CheckAsync };
         });
 
     builder.Services.AddAuthorizationBuilder()
