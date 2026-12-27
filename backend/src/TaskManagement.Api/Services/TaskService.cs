@@ -102,14 +102,23 @@ public class TaskService(AppDbContext db, TimeProvider timeProvider, ILogger<Tas
 
     public async Task<TaskDetailDto> ChangeStatusAsync(Caller caller, int id, TaskItemStatus status, CancellationToken cancellationToken = default)
     {
-        var task = await FindVisibleAsync(caller, id, cancellationToken);
+        // Read first: once the status is saved, a reassignment may already have hidden the task.
+        var task = await GetAsync(caller, id, cancellationToken);
+        var now = Now();
 
-        task.Status = status;
-        task.UpdatedAt = Now();
-        await db.SaveChangesAsync(cancellationToken);
+        // The permission check is part of the update, so a reassignment made meanwhile still counts.
+        var changed = await Visible(caller)
+            .Where(t => t.Id == id)
+            .ExecuteUpdateAsync(
+                set => set.SetProperty(t => t.Status, status).SetProperty(t => t.UpdatedAt, now),
+                cancellationToken);
+        if (changed == 0)
+        {
+            throw NotFound(id);
+        }
 
         logger.LogInformation("User {UserId} moved task {TaskId} to {Status}", caller.Id, id, status);
-        return await GetAsync(caller, id, cancellationToken);
+        return task with { Status = status, UpdatedAt = now };
     }
 
     public async Task DeleteAsync(Caller caller, int id, CancellationToken cancellationToken = default)

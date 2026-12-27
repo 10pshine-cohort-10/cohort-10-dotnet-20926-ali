@@ -23,18 +23,27 @@ function update(session) {
 
 export const getSession = () => current
 
+function forget() {
+  try {
+    localStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // Storage may be blocked; the session in memory is what counts.
+  }
+}
+
 export function saveSession({ token, expiresAt, userId, fullName, email, role }) {
   const session = { token, expiresAt, user: { id: userId, fullName, email, role } }
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(session))
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(session))
+  } catch {
+    // Storage may be full or blocked; the sign-in still lasts until the page is closed.
+    forget()
+  }
   update(session)
 }
 
 export function clearSession() {
-  try {
-    localStorage.removeItem(STORAGE_KEY)
-  } catch {
-    // Storage may be blocked; the user still has to be signed out in memory.
-  }
+  forget()
   update(null)
 }
 

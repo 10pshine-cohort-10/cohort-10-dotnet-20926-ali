@@ -15,10 +15,10 @@
 
 ```bash
 cd backend && dotnet test
-cd frontend && npm test && npm run lint && npm run build
+cd ../frontend && npm test && npm run lint && npm run build
 ```
 
-CI runs the same on every push. A change is merged only when CI is green.
+CI runs the same on pushes to `main`, `develop` and `feature/**` and on pull requests into `main` or `develop`. A change is merged only when CI is green.
 
 ## Test cases
 

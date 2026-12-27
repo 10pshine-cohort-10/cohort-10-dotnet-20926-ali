@@ -53,7 +53,7 @@ sonar-project.properties
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
 - SQL Server: LocalDB (installed with Visual Studio), SQL Server Express/Developer, or Docker
-- [Node.js 20.19+ or 22.12+](https://nodejs.org/) and npm
+- [Node.js](https://nodejs.org/) 24.15 or newer (22.22.2+ also works) and npm
 
 ## Running the backend
 

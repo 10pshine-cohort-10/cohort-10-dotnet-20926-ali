@@ -3,6 +3,8 @@
 set -euo pipefail
 
 base=http://localhost:5014
+# No request may hang the run.
+curl() { command curl --connect-timeout 5 --max-time 30 "$@"; }
 dotnet run --no-build --project src/TaskManagement.Api &
 api=$!
 trap 'kill $api' EXIT
