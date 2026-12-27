@@ -4,6 +4,8 @@ set -euo pipefail
 
 base=http://localhost:5014
 json='Content-Type: application/json'
+# No request may hang the run.
+curl() { command curl --connect-timeout 5 --max-time 30 "$@"; }
 
 ready=false
 for _ in $(seq 30); do

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { lookupsApi, tasksApi } from '../api/client'
 
@@ -36,6 +36,14 @@ function TaskForm({ id }) {
   const [loadError, setLoadError] = useState(null)
   const [error, setError] = useState(null)
   const [saving, setSaving] = useState(false)
+  const mounted = useRef(true)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -66,7 +74,8 @@ function TaskForm({ id }) {
     setSaving(true)
     try {
       await (id ? tasksApi.update(id, toRequest(form)) : tasksApi.create(toRequest(form)))
-      void navigate('/tasks')
+      // The user may have moved on to another page while this was saving.
+      if (mounted.current) void navigate('/tasks')
     } catch (err) {
       setError(err.message)
       setSaving(false)

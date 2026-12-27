@@ -41,6 +41,16 @@ describe('TaskListPage', () => {
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({ status: 'Pending', pageSize: 10 }))
   })
 
+  it('keeps showing that the filter lists failed after the tasks load', async () => {
+    lookupsApi.users.mockRejectedValue(new Error('No users'))
+    vi.spyOn(tasksApi, 'list').mockResolvedValue({ items: [task], total: 1 })
+    open()
+
+    await screen.findByText('Fix login')
+
+    expect(screen.getByRole('alert').textContent).toContain('No users')
+  })
+
   it('says when nothing matches', async () => {
     vi.spyOn(tasksApi, 'list').mockResolvedValue({ items: [], total: 0 })
     open('/tasks?search=zzz')
