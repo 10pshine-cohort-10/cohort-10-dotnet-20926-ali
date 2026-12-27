@@ -1,4 +1,4 @@
-import { clearSession, getSession } from '../auth/session'
+import { endSession, getSession } from '../auth/session'
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
 
@@ -30,7 +30,7 @@ export async function apiFetch(path, { method = 'GET', body, headers = {}, auth 
 
   if (!response.ok) {
     // The server rejected this token, unless a newer one replaced it meanwhile.
-    if (response.status === 401 && token && getSession()?.token === token) clearSession()
+    if (response.status === 401 && token && getSession()?.token === token) endSession(token)
     const error = new Error(errorMessage(data, response.status))
     error.status = response.status
     throw error
