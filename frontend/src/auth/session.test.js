@@ -73,6 +73,17 @@ describe('session', () => {
     expect(localStorage.getItem('tm_session')).toBeNull()
   })
 
+  it('keeps the sign-in when it cannot be stored', async () => {
+    const session = await load()
+    const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full')
+    })
+
+    expect(() => session.saveSession(response(30))).not.toThrow()
+    expect(session.getSession().user.fullName).toBe('Jane Doe')
+    set.mockRestore()
+  })
+
   it('signs out even when storage cannot be written', async () => {
     const session = await load()
     session.saveSession(response(30))
