@@ -1,6 +1,6 @@
 import { createContext, useCallback, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { authApi } from '../api/client'
-import { clearSession, getSession, saveSession, subscribe } from './session'
+import { clearSession, endSession, getSession, saveSession, subscribe } from './session'
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const AuthContext = createContext(null)
@@ -12,10 +12,7 @@ export function AuthProvider({ children }) {
   // Sign out as soon as the token expires.
   useEffect(() => {
     if (!session) return undefined
-    // Another tab may have signed in again since; only end the session this timer belongs to.
-    const timer = setTimeout(() => {
-      if (getSession() === session) clearSession()
-    }, Date.parse(session.expiresAt) - Date.now())
+    const timer = setTimeout(() => endSession(session.token), Date.parse(session.expiresAt) - Date.now())
     return () => clearTimeout(timer)
   }, [session])
 
