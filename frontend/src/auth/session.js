@@ -38,6 +38,14 @@ export function clearSession() {
   update(null)
 }
 
+// Ends the session of an expired or rejected token. Another tab may have stored a newer one
+// whose storage event has not arrived yet; that one is picked up instead of being deleted.
+export function endSession(token) {
+  const stored = readStored()
+  if (stored && stored.token !== token) update(stored)
+  else clearSession()
+}
+
 export function subscribe(listener) {
   listeners.add(listener)
   return () => listeners.delete(listener)
