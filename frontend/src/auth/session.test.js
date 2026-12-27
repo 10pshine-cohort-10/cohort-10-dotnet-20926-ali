@@ -50,6 +50,29 @@ describe('session', () => {
     expect(listener).toHaveBeenCalled()
   })
 
+  it('keeps a newer session from another tab when an old one ends', async () => {
+    const session = await load()
+    session.saveSession(response(30))
+    // The other tab has written, but its storage event has not arrived yet.
+    const newer = { ...JSON.parse(localStorage.getItem('tm_session')), token: 'newer' }
+    localStorage.setItem('tm_session', JSON.stringify(newer))
+
+    session.endSession('abc')
+
+    expect(session.getSession().token).toBe('newer')
+    expect(localStorage.getItem('tm_session')).not.toBeNull()
+  })
+
+  it('ends its own session', async () => {
+    const session = await load()
+    session.saveSession(response(30))
+
+    session.endSession('abc')
+
+    expect(session.getSession()).toBeNull()
+    expect(localStorage.getItem('tm_session')).toBeNull()
+  })
+
   it('signs out even when storage cannot be written', async () => {
     const session = await load()
     session.saveSession(response(30))
