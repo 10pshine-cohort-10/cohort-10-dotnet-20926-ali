@@ -12,7 +12,10 @@ export function AuthProvider({ children }) {
   // Sign out as soon as the token expires.
   useEffect(() => {
     if (!session) return undefined
-    const timer = setTimeout(clearSession, Date.parse(session.expiresAt) - Date.now())
+    // Another tab may have signed in again since; only end the session this timer belongs to.
+    const timer = setTimeout(() => {
+      if (getSession() === session) clearSession()
+    }, Date.parse(session.expiresAt) - Date.now())
     return () => clearTimeout(timer)
   }, [session])
 
