@@ -5,12 +5,14 @@ set -euo pipefail
 base=http://localhost:5014
 json='Content-Type: application/json'
 
+ready=false
 for _ in $(seq 30); do
-  curl -sf "$base/health" >/dev/null && break
+  if curl -sf "$base/health" >/dev/null; then ready=true; break; fi
   sleep 2
 done
+$ready || { echo "API did not become healthy" >&2; exit 1; }
 
-user='{"fullName":"Smoke Test","email":"smoke@example.com","password":"Passw0rd!"}'
+user='{"fullName":"Smoke Test","email":"smoke-'"$(date +%s)-$RANDOM"'@example.com","password":"Passw0rd!"}'
 curl -sf -H "$json" -d "$user" "$base/api/auth/register" >/dev/null
 token=$(curl -sf -H "$json" -d "$user" "$base/api/auth/login" | jq -r .token)
 auth="Authorization: Bearer $token"

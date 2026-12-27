@@ -49,4 +49,16 @@ describe('session', () => {
     expect(session.getSession()).toBeNull()
     expect(listener).toHaveBeenCalled()
   })
+
+  it('signs out even when storage cannot be written', async () => {
+    const session = await load()
+    session.saveSession(response(30))
+    const remove = vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+
+    expect(() => session.clearSession()).not.toThrow()
+    expect(session.getSession()).toBeNull()
+    remove.mockRestore()
+  })
 })
