@@ -2,15 +2,18 @@
 # Starts the API and walks through sign-up, login and the dashboard. Run from backend/.
 set -euo pipefail
 
-base=http://localhost:5014
+base=http://localhost:${SMOKE_PORT:-5099}
 # No request may hang the run.
 curl() { command curl --connect-timeout 5 --max-time 30 "$@"; }
-dotnet run --no-build --project src/TaskManagement.Api &
+# Otherwise another server could answer in place of the one started here.
+if curl -s "$base/health" >/dev/null; then echo "$base is already in use" >&2; exit 1; fi
+dotnet run --no-build --project src/TaskManagement.Api -- --urls "$base" &
 api=$!
-trap 'kill $api' EXIT
+trap 'kill $api 2>/dev/null' EXIT
 
 ready=false
 for _ in $(seq 30); do
+  kill -0 $api 2>/dev/null || { echo "API stopped while starting" >&2; exit 1; }
   if curl -sf "$base/health" >/dev/null; then ready=true; break; fi
   sleep 2
 done
