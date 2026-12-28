@@ -4,25 +4,42 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { tasksApi } from '../api/client'
 import TaskDetailPage from './TaskDetailPage'
 
+// Raising the number stands for a live update.
+const live = vi.hoisted(() => ({ version: 0 }))
+vi.mock('../api/useTaskUpdates', () => ({ useTaskUpdates: () => live.version }))
+
 const task = {
   title: 'Fix login', status: 'Pending', priority: 'High', dueDate: null, description: null,
   createdByName: 'Jane Doe', createdAt: '2026-12-17T10:00:00Z', canEdit: true,
 }
 
-const open = () =>
-  render(
-    <MemoryRouter initialEntries={['/tasks/7']}>
-      <Routes>
-        <Route path="/tasks" element={<p>Task list</p>} />
-        <Route path="/tasks/:id" element={<TaskDetailPage />} />
-      </Routes>
-    </MemoryRouter>,
-  )
+const screenTree = () => (
+  <MemoryRouter initialEntries={['/tasks/7']}>
+    <Routes>
+      <Route path="/tasks" element={<p>Task list</p>} />
+      <Route path="/tasks/:id" element={<TaskDetailPage />} />
+    </Routes>
+  </MemoryRouter>
+)
+
+const open = () => render(screenTree())
 
 describe('TaskDetailPage', () => {
   afterEach(() => {
     cleanup()
     vi.restoreAllMocks()
+  })
+
+  it('drops a load error once a later reload works', async () => {
+    vi.spyOn(tasksApi, 'get').mockRejectedValueOnce(new Error('Network problem')).mockResolvedValue(task)
+    const view = open()
+    await screen.findByText('Network problem')
+
+    live.version += 1
+    view.rerender(screenTree())
+
+    await screen.findByText('Fix login')
+    expect(screen.queryByText('Network problem')).toBeNull()
   })
 
   it('changes the status', async () => {

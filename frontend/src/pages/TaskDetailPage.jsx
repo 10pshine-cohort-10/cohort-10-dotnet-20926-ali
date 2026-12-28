@@ -12,6 +12,7 @@ export default function TaskDetailPage() {
 function TaskDetail({ id }) {
   const navigate = useNavigate()
   const [task, setTask] = useState(null)
+  const [loadError, setLoadError] = useState(null)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const version = useTaskUpdates()
@@ -20,12 +21,16 @@ function TaskDetail({ id }) {
     let cancelled = false
     tasksApi
       .get(id)
-      .then((data) => !cancelled && setTask(data))
+      .then((data) => {
+        if (cancelled) return
+        setTask(data)
+        setLoadError(null)
+      })
       .catch((err) => {
         if (cancelled) return
         // Deleted or no longer shared: stop showing the old copy.
         if (err.status === 404) setTask(null)
-        setError(err.message)
+        setLoadError(err.message)
       })
     return () => {
       cancelled = true
@@ -54,11 +59,13 @@ function TaskDetail({ id }) {
     })
   }
 
+  const message = error ?? loadError
+
   return (
     <section>
       <p><Link to="/tasks">‹ Back to tasks</Link></p>
-      {error && <p className="error" role="alert">{error}</p>}
-      {!task && !error && <p className="muted">Loading…</p>}
+      {message && <p className="error" role="alert">{message}</p>}
+      {!task && !message && <p className="muted">Loading…</p>}
       {task && (
         <>
           <div className="page-head">

@@ -67,7 +67,7 @@ public sealed class TaskTransferServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData(",,,,,,", "Title")]
+    [InlineData(",Notes,,,,,", "Title")]
     [InlineData("A,,Urgent,,,,", "Priority")]
     [InlineData("A,,1,,,,", "Priority")]
     [InlineData("A,,,Done,,,", "Status")]
@@ -84,6 +84,20 @@ public sealed class TaskTransferServiceTests : IDisposable
         var error = Assert.Single(result.Errors);
         Assert.Equal(3, error.Row);
         Assert.Contains(message, error.Message);
+    }
+
+    [Fact]
+    public async Task Import_IgnoresEmptyRowsAndKeepsRowNumbers()
+    {
+        var result = await ImportAsync(
+            "Title,Priority\n" +
+            "Good,\n" +
+            ",\n" +
+            "Bad,Urgent\n" +
+            string.Concat(Enumerable.Repeat(",\n", TaskCsv.MaxRows)));
+
+        Assert.Equal(1, result.Imported);
+        Assert.Equal(4, Assert.Single(result.Errors).Row);
     }
 
     [Fact]

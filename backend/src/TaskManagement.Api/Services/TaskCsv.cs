@@ -20,6 +20,9 @@ public static class TaskCsv
     public const int MaxRows = 500;
     public const string DateFormat = "yyyy-MM-dd";
 
+    /// <summary>A row with nothing in any task column.</summary>
+    public static readonly TaskCsvRow Blank = new("", "", "", "", "", "", "");
+
     private static readonly string[] Columns =
         ["Title", "Description", "Priority", "Status", "DueDate", "Category", "Assignee"];
 
@@ -74,17 +77,26 @@ public static class TaskCsv
                     ? Restore(csv.GetField(index) ?? "").Trim()
                     : "";
 
+            var tasks = 0;
             while (await csv.ReadAsync())
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (rows.Count == MaxRows)
+                var row = new TaskCsvRow(
+                    Field("Title"), Field("Description"), Field("Priority"), Field("Status"),
+                    Field("DueDate"), Field("Category"), Field("Assignee"));
+
+                // Spreadsheets leave rows of bare commas behind. They stay listed, so row numbers still match.
+                if (row != Blank)
+                {
+                    tasks++;
+                }
+
+                if (tasks > MaxRows)
                 {
                     throw new Exceptions.BadRequestException($"A file can hold at most {MaxRows} tasks.");
                 }
 
-                rows.Add(new TaskCsvRow(
-                    Field("Title"), Field("Description"), Field("Priority"), Field("Status"),
-                    Field("DueDate"), Field("Category"), Field("Assignee")));
+                rows.Add(row);
             }
         }
         catch (CsvHelperException)

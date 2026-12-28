@@ -74,7 +74,7 @@ Prepare demo,Slides and data,High,Pending,2027-01-08,Work,
 - **Category** and **Assignee** must match an existing name.
 - A file can hold 500 tasks and 1 MB. Rows with a mistake are skipped and listed; the rest are saved.
 
-Spreadsheets may change date formats. Save as CSV and check dates before importing.
+Spreadsheets may change date formats. Save as **CSV UTF-8** and check dates before importing.
 
 ## Live updates
 The dashboard, task list and task detail refresh by themselves when someone changes a task you can see.

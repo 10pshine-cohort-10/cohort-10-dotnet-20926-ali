@@ -62,6 +62,11 @@ public class TaskTransferService(
 
         for (var index = 0; index < rows.Count; index++)
         {
+            if (rows[index] == TaskCsv.Blank)
+            {
+                continue;
+            }
+
             var (task, error) = ToTask(rows[index], categories, users);
             if (task is null)
             {

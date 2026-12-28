@@ -14,7 +14,11 @@ export default function DashboardPage() {
     let cancelled = false
     tasksApi
       .summary()
-      .then((data) => !cancelled && setSummary(data))
+      .then((data) => {
+        if (cancelled) return
+        setSummary(data)
+        setError(null)
+      })
       .catch((err) => !cancelled && setError(err.message))
     return () => {
       cancelled = true
@@ -25,7 +29,7 @@ export default function DashboardPage() {
     <section>
       <h1>Dashboard</h1>
       <p className="muted">{isAdmin ? 'Showing all tasks (admin view).' : 'Showing your tasks.'}</p>
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
       <div className="stats">
         <Stat label="Pending" value={summary?.pending} to="/tasks?status=Pending" />
         <Stat label="In progress" value={summary?.inProgress} to="/tasks?status=InProgress" />
