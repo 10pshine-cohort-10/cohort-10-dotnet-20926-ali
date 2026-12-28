@@ -49,7 +49,7 @@ CI runs the same on pushes to `main`, `develop` and `feature/**` and on pull req
 | TC-23 | View profile and log out | Own details; back to login | FR-14, FR-03 | `ApiEndpointTests`, `ProfilePage.test.jsx` |
 | TC-24 | A User calls admin routes | 403 | FR-04 | `ApiEndpointTests` |
 | TC-25 | Admin changes a role, also their own | Allowed / refused; the old token stops working | FR-17 | `AdminServicesTests`, `ApiEndpointTests`, `AdminPage.test.jsx` |
-| TC-26 | Add, rename, delete a category; duplicate name | Saved / 409; tasks kept | FR-16 | `ApiEndpointTests`, `AdminServicesTests` |
+| TC-26 | Add, rename, delete a category; duplicate name, also concurrently | Saved / 409; tasks kept | FR-16 | `ApiEndpointTests`, `AdminServicesTests` |
 | TC-27 | Too many sign-in attempts | 429 | NFR-02 | `ApiEndpointTests` |
 | TC-28 | First admin from configuration | Created once; no promotion | FR-04 | `AdminServicesTests` |
 

@@ -59,7 +59,7 @@ export default function AdminPage() {
       {error && <p className="error" role="alert">{error}</p>}
 
       <h2>Users</h2>
-      <p className="muted">A new role applies the next time that person logs in.</p>
+      <p className="muted">A new role applies at once: that person has to sign in again.</p>
       <div className="table-wrap">
         <table>
           <thead>
