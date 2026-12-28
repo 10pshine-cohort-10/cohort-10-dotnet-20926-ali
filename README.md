@@ -29,7 +29,7 @@ manage categories and roles.
 ## Setup
 
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download), SQL Server (LocalDB, Express or Developer)
-and [Node.js](https://nodejs.org/) 24.15 or newer (22.22.2+ also works).
+and [Node.js](https://nodejs.org/) 22.22.2+ (22.x), 24.15+ (24.x) or 26+.
 
 ### 1. API
 
