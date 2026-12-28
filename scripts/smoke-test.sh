@@ -2,7 +2,8 @@
 # Starts the API and walks through sign-up, login and the dashboard. Run from backend/.
 set -euo pipefail
 
-base=http://localhost:${SMOKE_PORT:-5099}
+# A different port each run, so another run or a local API is not picked up by mistake.
+base=http://localhost:${SMOKE_PORT:-$((20000 + RANDOM % 20000))}
 # No request may hang the run.
 curl() { command curl --connect-timeout 5 --max-time 30 "$@"; }
 # Otherwise another server could answer in place of the one started here.
