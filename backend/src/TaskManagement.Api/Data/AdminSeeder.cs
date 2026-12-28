@@ -27,8 +27,17 @@ public class AdminSeeder(
         }
 
         // An existing account is left alone: whoever registered it may not be the operator.
-        if (await db.Users.AnyAsync(u => u.Email == email, cancellationToken))
+        var existingRole = await db.Users
+            .Where(u => u.Email == email)
+            .Select(u => (UserRole?)u.Role)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (existingRole is not null)
         {
+            if (existingRole != UserRole.Admin)
+            {
+                logger.LogWarning("Admin account not created: Admin:Email already belongs to a regular user");
+            }
+
             return;
         }
 

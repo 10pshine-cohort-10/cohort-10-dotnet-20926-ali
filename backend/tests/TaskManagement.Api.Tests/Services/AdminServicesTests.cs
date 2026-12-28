@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using TaskManagement.Api.Data;
@@ -74,6 +75,28 @@ public sealed class AdminServicesTests : IDisposable
 
         Assert.Equal("Office", kept.Description);
         await Assert.ThrowsAsync<ConflictException>(() => Categories().UpdateAsync(1, new CategoryRequest("PERSONAL")));
+    }
+
+    /// <summary>Adds the same category just before the service saves, like a second request would.</summary>
+    private sealed class CompetingCategory(TestDatabase database) : SaveChangesInterceptor
+    {
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            await using var other = database.CreateContext();
+            other.Categories.Add(new Category { Name = "Errands" });
+            await other.SaveChangesAsync(cancellationToken);
+            return result;
+        }
+    }
+
+    [Fact]
+    public async Task Category_WhenNameIsTakenDuringSave_ThrowsConflict()
+    {
+        await using var db = _database.CreateContext(new CompetingCategory(_database));
+        var service = new CategoryService(db, NullLogger<CategoryService>.Instance);
+
+        await Assert.ThrowsAsync<ConflictException>(() => service.CreateAsync(new CategoryRequest("Errands")));
     }
 
     [Fact]

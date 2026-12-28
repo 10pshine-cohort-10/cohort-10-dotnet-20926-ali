@@ -1,4 +1,4 @@
-// Prints the SonarQube result of the CI run, and fails if the quality gate fails.
+// Prints the SonarQube result of the CI run, and fails on bugs, vulnerabilities or a failed quality gate.
 const host = process.env.SONAR_HOST_URL
 const headers = { Authorization: `Basic ${Buffer.from(`${process.env.SONAR_TOKEN}:`).toString('base64')}` }
 const admin = { Authorization: `Basic ${Buffer.from('admin:admin').toString('base64')}` }
@@ -17,11 +17,13 @@ const get = async (path, auth = admin) => {
 }
 
 // The server processes the upload after the scanner returns.
-for (let attempt = 0; attempt < 60; attempt++) {
+let analysis
+for (let attempt = 0; attempt < 60 && !analysis; attempt++) {
   const { queue, current } = await get(`/api/ce/component?component=${key}`, headers)
-  if (queue.length === 0 && current) break
-  await new Promise((resolve) => setTimeout(resolve, 3000))
+  if (queue.length === 0 && current) analysis = current
+  else await new Promise((resolve) => setTimeout(resolve, 3000))
 }
+if (analysis?.status !== 'SUCCESS') throw new Error(`The analysis did not finish: ${analysis?.status ?? 'timed out'}`)
 
 const gate = await get(`/api/qualitygates/project_status?projectKey=${key}`)
 const metrics = 'bugs,vulnerabilities,code_smells,security_hotspots,coverage,duplicated_lines_density'
@@ -46,4 +48,6 @@ for (const line of lines) {
   parts[parts.length - 1] += `${line.replaceAll('%', '%25')}%0A`
 }
 parts.slice(0, 8).forEach((part, index) => console.log(`::notice title=SonarQube ${index + 1}::${part}`))
-if (gate.projectStatus.status === 'ERROR') process.exit(1)
+// The gate only judges new code, and a first analysis on a fresh server may have none.
+const count = (metric) => Number(component.measures.find((m) => m.metric === metric)?.value ?? 0)
+if (gate.projectStatus.status === 'ERROR' || count('bugs') > 0 || count('vulnerabilities') > 0) process.exit(1)

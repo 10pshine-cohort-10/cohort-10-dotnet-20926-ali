@@ -49,6 +49,8 @@ The API runs on `http://localhost:5014`. The two `Admin` settings create the fir
 
 ### 2. Web app
 
+In a second terminal, from the repository root:
+
 ```bash
 cd frontend
 npm install
@@ -77,16 +79,18 @@ For SQL Server Express, set the connection string to
 ## Tests
 
 ```bash
-cd backend && dotnet test          # unit, data access and API tests
-cd frontend && npm ci && npm test  # screen and client tests
-cd frontend && npm run e2e         # browser tests; the API must be running
+dotnet test backend/TaskManagement.sln   # unit, data access and API tests
+npm ci --prefix frontend
+npm test --prefix frontend               # screen and client tests
+npm exec --prefix frontend -- playwright install chromium   # once
+npm run e2e --prefix frontend            # browser tests; the API must be running
 ```
 
 See the [test plan](docs/test-plan.md). GitHub Actions runs all of them on pushes to `main`, `develop` and `feature/**` and on pull requests into `main` or `develop`.
 
 ## Code quality
 
-CI analyses C# and JavaScript with SonarQube (default "Sonar way" rules) and fails if the quality gate fails.
+CI analyses C# and JavaScript with SonarQube (default "Sonar way" rules) and fails on any bug, vulnerability or failed quality gate.
 To analyse against your own server:
 
 ```bash
