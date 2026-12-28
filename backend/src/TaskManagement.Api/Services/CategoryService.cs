@@ -8,6 +8,8 @@ namespace TaskManagement.Api.Services;
 
 public class CategoryService(AppDbContext db, ILogger<CategoryService> logger) : ICategoryService
 {
+    private const string DuplicateNameMessage = "A category with this name already exists.";
+
     public async Task<IReadOnlyList<CategoryDto>> ListAsync(CancellationToken cancellationToken = default) =>
         await db.Categories.AsNoTracking()
             .OrderBy(c => c.Name)
@@ -53,13 +55,31 @@ public class CategoryService(AppDbContext db, ILogger<CategoryService> logger) :
 
     private async Task SaveAsync(Category category, CancellationToken cancellationToken)
     {
-        var name = category.Name.ToLowerInvariant();
-        if (await db.Categories.AnyAsync(c => c.Id != category.Id && c.Name.ToLower() == name, cancellationToken))
+        if (await IsNameTakenAsync(category, cancellationToken))
         {
-            throw new ConflictException("A category with this name already exists.");
+            throw new ConflictException(DuplicateNameMessage);
         }
 
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Another request may have taken the name after the check above.
+            if (await IsNameTakenAsync(category, cancellationToken))
+            {
+                throw new ConflictException(DuplicateNameMessage);
+            }
+
+            throw;
+        }
+    }
+
+    private Task<bool> IsNameTakenAsync(Category category, CancellationToken cancellationToken)
+    {
+        var name = category.Name.ToLowerInvariant();
+        return db.Categories.AnyAsync(c => c.Id != category.Id && c.Name.ToLower() == name, cancellationToken);
     }
 
     private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
