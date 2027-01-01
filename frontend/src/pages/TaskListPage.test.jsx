@@ -25,6 +25,7 @@ describe('TaskListPage', () => {
   afterEach(() => {
     cleanup()
     vi.restoreAllMocks()
+    vi.useRealTimers()
   })
 
   it('lists tasks with a link to each', async () => {
@@ -96,6 +97,25 @@ describe('TaskListPage', () => {
     await act(async () => answer({ items: [task], total: 1 }))
 
     expect(screen.getByText('Fix login')).toBeTruthy()
+  })
+
+  it('still refreshes when updates never pause', async () => {
+    vi.useFakeTimers()
+    const list = vi.spyOn(tasksApi, 'list').mockResolvedValue({ items: [task], total: 1 })
+    const tree = () => (
+      <MemoryRouter>
+        <TaskListPage />
+      </MemoryRouter>
+    )
+    const view = render(tree())
+
+    for (let update = 0; update < 6; update++) {
+      live.version += 1
+      view.rerender(tree())
+      await act(() => vi.advanceTimersByTimeAsync(100))
+    }
+
+    expect(list).toHaveBeenCalledTimes(2)
   })
 
   it('says when nothing matches', async () => {

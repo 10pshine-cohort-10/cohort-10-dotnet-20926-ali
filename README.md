@@ -92,7 +92,7 @@ See the [test plan](docs/test-plan.md). GitHub Actions runs all of them on pushe
 
 CI analyses C# and JavaScript with SonarQube and fails on any bug, vulnerability or failed quality gate.
 The rules are "Sonar way" plus limits on file length, function length and expression complexity, set in
-[`scripts/sonar-rules.mjs`](scripts/sonar-rules.mjs), which applies them to this project only.
+[`scripts/sonar-rules.mjs`](scripts/sonar-rules.mjs), which applies them to this project only and leaves a profile that is already in use unchanged.
 To analyse against your own server:
 
 ```bash

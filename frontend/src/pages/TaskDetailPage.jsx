@@ -17,6 +17,7 @@ function TaskDetail({ id }) {
   const [busy, setBusy] = useState(false)
   const version = useTaskUpdates()
   const [reloads, setReloads] = useState(0)
+  const shown = useRef(0)
   const mounted = useRef(true)
 
   useEffect(() => {
@@ -32,6 +33,7 @@ function TaskDetail({ id }) {
       .get(id)
       .then((data) => {
         if (cancelled) return
+        shown.current += 1
         setTask(data)
         setLoadError(null)
       })
@@ -60,8 +62,10 @@ function TaskDetail({ id }) {
 
   const changeStatus = (status) =>
     run(async () => {
-      setTask(await tasksApi.changeStatus(id, status))
-      // A live reload may have finished first with newer data, so ask the server once more.
+      const before = shown.current
+      const saved = await tasksApi.changeStatus(id, status)
+      // A reload that finished meanwhile may be newer than this answer, so it is not overwritten.
+      if (shown.current === before) setTask(saved)
       setReloads((n) => n + 1)
     })
 

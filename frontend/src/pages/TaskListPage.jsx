@@ -34,18 +34,21 @@ export default function TaskListPage() {
     }
   }, [])
 
-  // Requests are numbered so that a slow old answer never replaces a newer one. One already on its way
-  // is still used after a live update: with frequent updates, none would finish otherwise.
-  const sent = useRef(0)
-  const answered = useRef(0)
+  const refresh = useRef(null)
 
+  // Loads the list for these filters, until they change or the page closes.
   useEffect(() => {
-    // A short pause avoids one request per typed letter.
-    const timer = setTimeout(() => {
-      const request = ++sent.current
+    let closed = false
+    let timer = null
+    let sent = 0
+    let answered = 0
+    const load = () => {
+      timer = null
+      const request = ++sent
+      // A slow old answer never replaces a newer one.
       const isNews = () => {
-        if (request < answered.current) return false
-        answered.current = request
+        if (closed || request < answered) return false
+        answered = request
         return true
       }
       tasksApi
@@ -56,9 +59,20 @@ export default function TaskListPage() {
           setFailure(null)
         })
         .catch((err) => isNews() && setFailure({ query, message: err.message }))
-    }, 250)
-    return () => clearTimeout(timer)
-  }, [query, version, imports])
+    }
+    // A short pause avoids one request per typed letter. A waiting request is not put off by further
+    // updates, and one on its way is still used, so the list refreshes however often they come.
+    refresh.current = () => {
+      timer ??= setTimeout(load, 250)
+    }
+    refresh.current()
+    return () => {
+      closed = true
+      clearTimeout(timer)
+    }
+  }, [query])
+
+  useEffect(() => refresh.current(), [version, imports])
 
   const change = (name, value) =>
     setParams(

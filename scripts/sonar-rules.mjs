@@ -31,9 +31,14 @@ if (components.length === 0) await call('projects/create', { project, name: 'Tas
 for (const [language, rules] of Object.entries(extraRules)) {
   const profile = { language, qualityProfile: name }
   const { profiles } = await call('qualityprofiles/search', profile, 'GET')
-  const { key } = profiles[0] ?? (await call('qualityprofiles/create', { language, name })).profile
-  await call('qualityprofiles/change_parent', { ...profile, parentQualityProfile: 'Sonar way' })
-  for (const rule of rules) await call('qualityprofiles/activate_rule', { key, rule })
+  const found = profiles[0] ?? (await call('qualityprofiles/create', { language, name })).profile
+  // A profile that projects already use is left as it is, so that no project's results change unasked.
+  if (found.projectCount > 0 || found.isDefault) {
+    console.log(`${language}: "${name}" is already in use and is not changed`)
+  } else {
+    await call('qualityprofiles/change_parent', { ...profile, parentQualityProfile: 'Sonar way' })
+    for (const rule of rules) await call('qualityprofiles/activate_rule', { key: found.key, rule })
+    console.log(`${language}: "${name}" is Sonar way plus ${rules.join(', ')}`)
+  }
   await call('qualityprofiles/add_project', { ...profile, project })
-  console.log(`${language}: "${name}" is Sonar way plus ${rules.join(', ')}`)
 }

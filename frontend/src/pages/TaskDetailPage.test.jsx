@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { tasksApi } from '../api/client'
@@ -53,15 +53,23 @@ describe('TaskDetailPage', () => {
     expect(change).toHaveBeenCalledWith('7', 'Completed')
   })
 
-  it('shows the newest status when its own answer arrives late', async () => {
-    const newer = { ...task, status: 'InProgress' }
-    vi.spyOn(tasksApi, 'get').mockResolvedValueOnce(task).mockResolvedValue(newer)
-    vi.spyOn(tasksApi, 'changeStatus').mockResolvedValue({ ...task, status: 'Completed' })
-    open()
-
+  it('keeps newer data when its own answer arrives late and the next load fails', async () => {
+    let answer
+    vi.spyOn(tasksApi, 'get')
+      .mockResolvedValueOnce(task)
+      .mockResolvedValueOnce({ ...task, status: 'InProgress' })
+      .mockRejectedValue(new Error('Network problem'))
+    vi.spyOn(tasksApi, 'changeStatus').mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const view = open()
     fireEvent.change(await screen.findByLabelText('Status'), { target: { value: 'Completed' } })
 
+    live.version += 1
+    view.rerender(screenTree())
     await waitFor(() => expect(screen.getByLabelText('Status').value).toBe('InProgress'))
+    await act(async () => answer({ ...task, status: 'Completed' }))
+
+    await screen.findByText('Network problem')
+    expect(screen.getByLabelText('Status').value).toBe('InProgress')
   })
 
   it('deletes only after confirmation', async () => {
