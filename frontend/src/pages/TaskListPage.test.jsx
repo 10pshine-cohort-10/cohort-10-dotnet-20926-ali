@@ -51,6 +51,19 @@ describe('TaskListPage', () => {
     expect(screen.getByRole('alert').textContent).toContain('No users')
   })
 
+  it('does not leave rows on screen while other filters load', async () => {
+    vi.spyOn(tasksApi, 'list')
+      .mockResolvedValueOnce({ items: [task], total: 1 })
+      .mockReturnValue(new Promise(() => {}))
+    open()
+    await screen.findByText('Fix login')
+
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'Pending' } })
+
+    expect(screen.queryByText('Fix login')).toBeNull()
+    expect(screen.getByText('Loading…')).toBeTruthy()
+  })
+
   it('says when nothing matches', async () => {
     vi.spyOn(tasksApi, 'list').mockResolvedValue({ items: [], total: 0 })
     open('/tasks?search=zzz')
