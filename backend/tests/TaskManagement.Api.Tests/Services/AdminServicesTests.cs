@@ -29,8 +29,8 @@ public sealed class AdminServicesTests : IDisposable
 
     private CategoryService Categories() => new(_db, NullLogger<CategoryService>.Instance);
 
-    private AdminSeeder Seeder(string email, string password) => new(
-        _db,
+    private AdminSeeder Seeder(string email, string password, AppDbContext? db = null) => new(
+        db ?? _db,
         new PasswordHasher<User>(),
         new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Admin:Email"] = email, ["Admin:Password"] = password })
@@ -110,6 +110,29 @@ public sealed class AdminServicesTests : IDisposable
 
         var boss = await _db.Users.SingleAsync(u => u.Email == "boss@example.com");
         Assert.Equal(UserRole.Admin, boss.Role);
+    }
+
+    /// <summary>Adds the same admin just before the seeder saves, like a second instance would.</summary>
+    private sealed class CompetingAdmin(TestDatabase database) : SaveChangesInterceptor
+    {
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            await using var other = database.CreateContext();
+            other.Users.Add(new User { FullName = "Administrator", Email = "boss@example.com", PasswordHash = "x", Role = UserRole.Admin });
+            await other.SaveChangesAsync(cancellationToken);
+            return result;
+        }
+    }
+
+    [Fact]
+    public async Task Seeder_WhenAnotherInstanceCreatesTheAdmin_CarriesOn()
+    {
+        await using var db = _database.CreateContext(new CompetingAdmin(_database));
+
+        await Seeder("boss@example.com", "Passw0rd!", db).SeedAsync();
+
+        Assert.Equal(1, await _db.Users.CountAsync(u => u.Email == "boss@example.com"));
     }
 
     [Theory]

@@ -94,7 +94,7 @@ test('an assigned task appears live, and tasks go out and in as CSV', async ({ p
 })
 
 test('the admin adds a category', async ({ page }) => {
-  test.skip(!process.env.Admin__Email, 'needs the admin account of the CI run')
+  test.skip(!process.env.Admin__Email || !process.env.Admin__Password, 'needs the admin account of the CI run')
   const name = `Errands ${Date.now()}`
 
   await page.goto('/login')
