@@ -8,4 +8,4 @@ public record UserLookupDto(int Id, string FullName);
 
 public record UserDto(int Id, string FullName, string Email, UserRole Role, DateTime CreatedAt);
 
-public record RoleRequest([Required] UserRole? Role);
+public record RoleRequest([Required, EnumDataType(typeof(UserRole))] UserRole? Role);

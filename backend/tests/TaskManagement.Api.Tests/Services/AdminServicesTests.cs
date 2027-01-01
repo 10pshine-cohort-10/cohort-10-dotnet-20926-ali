@@ -40,6 +40,7 @@ public sealed class AdminServicesTests : IDisposable
     [Theory]
     [InlineData(1, true, 1)]
     [InlineData(2, false, 1)]
+    [InlineData(2, true, 1)] // A token that still says admin after the role was taken away.
     public async Task ChangeRole_IsRefused(int callerId, bool isAdmin, int targetId)
     {
         await Assert.ThrowsAsync<ForbiddenException>(() =>

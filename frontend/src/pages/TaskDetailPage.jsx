@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { tasksApi } from '../api/client'
 import { STATUSES, formatDay, isOverdue, statusLabel } from '../utils/format'
@@ -13,6 +13,14 @@ function TaskDetail({ id }) {
   const [task, setTask] = useState(null)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const mounted = useRef(true)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -43,7 +51,8 @@ function TaskDetail({ id }) {
     if (!window.confirm(`Delete "${task.title}"? This cannot be undone.`)) return
     void run(async () => {
       await tasksApi.remove(id)
-      void navigate('/tasks')
+      // The user may have moved on to another page while this was deleting.
+      if (mounted.current) void navigate('/tasks')
     })
   }
 

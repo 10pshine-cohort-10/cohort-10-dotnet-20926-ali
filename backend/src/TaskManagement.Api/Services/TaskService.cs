@@ -80,7 +80,7 @@ public class TaskService(AppDbContext db, TimeProvider timeProvider, ILogger<Tas
         };
         Apply(task, request);
         db.Tasks.Add(task);
-        await db.SaveChangesAsync(cancellationToken);
+        await SaveAsync(request, cancellationToken);
 
         logger.LogInformation("User {UserId} created task {TaskId}", caller.Id, task.Id);
         return await GetAsync(caller, task.Id, cancellationToken);
@@ -94,7 +94,7 @@ public class TaskService(AppDbContext db, TimeProvider timeProvider, ILogger<Tas
 
         Apply(task, request);
         task.UpdatedAt = Now();
-        await db.SaveChangesAsync(cancellationToken);
+        await SaveAsync(request, cancellationToken);
 
         logger.LogInformation("User {UserId} updated task {TaskId}", caller.Id, id);
         return await GetAsync(caller, id, cancellationToken);
@@ -190,6 +190,20 @@ public class TaskService(AppDbContext db, TimeProvider timeProvider, ILogger<Tas
         return caller.IsAdmin || task.CreatedById == caller.Id
             ? task
             : throw new ForbiddenException("Only the task creator or an admin can do this.");
+    }
+
+    private async Task SaveAsync(TaskRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // A category may have been deleted after it was checked; this then says so.
+            await CheckReferencesAsync(request, cancellationToken);
+            throw;
+        }
     }
 
     private async Task CheckReferencesAsync(TaskRequest request, CancellationToken cancellationToken)
