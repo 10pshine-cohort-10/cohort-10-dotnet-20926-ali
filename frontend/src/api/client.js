@@ -1,0 +1,46 @@
+import { endSession, getSession } from '../auth/session'
+
+const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? ''
+
+function errorMessage(data, status) {
+  const fieldErrors = Object.values(data?.errors ?? {}).flat()
+  if (fieldErrors.length > 0) return fieldErrors.join(' ')
+  return data?.detail ?? data?.title ?? `Request failed (${status})`
+}
+
+/** Small fetch wrapper that adds the JWT and turns ProblemDetails errors into exceptions. */
+export async function apiFetch(path, { method = 'GET', body, headers = {}, auth = true } = {}) {
+  const token = auth ? getSession()?.token : null
+  const response = await fetch(`${BASE_URL}${path}`, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...headers,
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+
+  const isJson = response.headers.get('content-type')?.includes('json')
+  const data = isJson ? await response.json() : null
+
+  if (!response.ok) {
+    // The server rejected this token, unless a newer one replaced it meanwhile.
+    if (response.status === 401 && token && getSession()?.token === token) endSession(token)
+    const error = new Error(errorMessage(data, response.status))
+    error.status = response.status
+    throw error
+  }
+  return data
+}
+
+export const authApi = {
+  login: (email, password) => apiFetch('/api/auth/login', { method: 'POST', body: { email, password }, auth: false }),
+  register: (fullName, email, password) =>
+    apiFetch('/api/auth/register', { method: 'POST', body: { fullName, email, password }, auth: false }),
+}
+
+export const tasksApi = {
+  list: () => apiFetch('/api/tasks'),
+  summary: () => apiFetch('/api/tasks/summary'),
+}
