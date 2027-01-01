@@ -82,6 +82,21 @@ describe('TaskListPage', () => {
     expect(screen.queryByText('Previous')).toBeNull()
   })
 
+  it('loads afresh when a filter is changed and changed back', async () => {
+    vi.spyOn(tasksApi, 'list')
+      .mockResolvedValueOnce({ items: [task], total: 25 })
+      .mockReturnValue(new Promise(() => {}))
+    open()
+    await screen.findByText('Fix login')
+
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'Pending' } })
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: '' } })
+
+    expect(screen.getByText('Loading…')).toBeTruthy()
+    expect(screen.queryByText('Fix login')).toBeNull()
+    expect(screen.queryByText('Previous')).toBeNull()
+  })
+
   it('says when nothing matches', async () => {
     vi.spyOn(tasksApi, 'list').mockResolvedValue({ items: [], total: 0 })
     open('/tasks?search=zzz')
