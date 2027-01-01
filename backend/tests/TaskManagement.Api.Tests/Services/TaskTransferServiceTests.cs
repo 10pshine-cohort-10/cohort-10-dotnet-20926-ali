@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using TaskManagement.Api.Data;
 using TaskManagement.Api.Dtos;
 using TaskManagement.Api.Entities;
+using TaskManagement.Api.Exceptions;
 using TaskManagement.Api.Services;
 using TaskManagement.Api.Tests.Infrastructure;
 
@@ -106,6 +107,18 @@ public sealed class TaskTransferServiceTests : IDisposable
         var result = await ImportAsync($"Title,Description\nA,{new string('x', 2001)}\n");
 
         Assert.Equal(0, result.Imported);
+        Assert.Empty(_db.Tasks);
+        Assert.Empty(_notifier.Calls);
+    }
+
+    [Fact]
+    public async Task Import_WhenACategoryIsDeletedDuringSave_ThrowsConflict()
+    {
+        await using var db = _database.CreateContext(new TaskServiceTests.CategoryDeleted(_database));
+        var service = new TaskTransferService(db, TimeProvider.System, _notifier, NullLogger<TaskTransferService>.Instance);
+        var csv = new MemoryStream(Encoding.UTF8.GetBytes("Title,Category\nTask,Work\n"));
+
+        await Assert.ThrowsAsync<ConflictException>(() => service.ImportAsync(Owner, csv));
         Assert.Empty(_db.Tasks);
         Assert.Empty(_notifier.Calls);
     }

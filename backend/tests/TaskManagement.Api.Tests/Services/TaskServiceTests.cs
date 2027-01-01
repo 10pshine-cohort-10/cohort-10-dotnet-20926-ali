@@ -72,7 +72,7 @@ public sealed class TaskServiceTests : IDisposable
     }
 
     /// <summary>Deletes the chosen category just before the service saves, like an admin would.</summary>
-    private sealed class CategoryDeleted(TestDatabase database) : SaveChangesInterceptor
+    internal sealed class CategoryDeleted(TestDatabase database) : SaveChangesInterceptor
     {
         public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)

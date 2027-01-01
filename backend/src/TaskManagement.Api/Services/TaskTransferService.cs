@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using TaskManagement.Api.Data;
 using TaskManagement.Api.Dtos;
 using TaskManagement.Api.Entities;
+using TaskManagement.Api.Exceptions;
 
 namespace TaskManagement.Api.Services;
 
@@ -82,7 +83,7 @@ public class TaskTransferService(
         if (tasks.Count > 0)
         {
             db.Tasks.AddRange(tasks);
-            await db.SaveChangesAsync(cancellationToken);
+            await SaveAsync(tasks, cancellationToken);
 
             int[] involved = [caller.Id, .. tasks.Select(t => t.AssigneeId).OfType<int>()];
             await notifier.TasksChangedAsync([.. involved.Distinct()], CancellationToken.None);
@@ -91,6 +92,24 @@ public class TaskTransferService(
         logger.LogInformation("User {UserId} imported {Count} tasks, {Skipped} rows skipped",
             caller.Id, tasks.Count, errors.Count);
         return new ImportResult(tasks.Count, errors);
+    }
+
+    private async Task SaveAsync(List<TaskItem> tasks, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            var used = tasks.Select(t => t.CategoryId).OfType<int>().Distinct().ToList();
+            if (await db.Categories.CountAsync(c => used.Contains(c.Id), cancellationToken) < used.Count)
+            {
+                throw new ConflictException("A category was deleted during the import. Import the file again.");
+            }
+
+            throw;
+        }
     }
 
     private static (TaskItem? Task, string Error) ToTask(

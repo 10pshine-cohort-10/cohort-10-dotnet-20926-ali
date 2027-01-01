@@ -60,3 +60,4 @@ CI runs the same on pushes to `main`, `develop` and `feature/**` and on pull req
 | TC-33 | Export and import buttons | Download; result shown | FR-20 | `CsvActions.test.jsx` |
 | TC-34 | Change a task while others are connected | Only involved users are told | FR-21, NFR-03 | `LiveUpdateTests`, `TaskServiceTests` |
 | TC-35 | Assign a task with the assignee on the dashboard | Count updates without reload | FR-21 | `e2e/app.spec.js`, `useTaskUpdates.test.jsx` |
+| TC-36 | Category deleted while a file is imported | 409; nothing saved | FR-20 | `TaskTransferServiceTests` |
