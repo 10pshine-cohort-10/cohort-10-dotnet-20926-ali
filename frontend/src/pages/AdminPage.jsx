@@ -10,7 +10,8 @@ export default function AdminPage() {
   const [editing, setEditing] = useState(null)
   const [error, setError] = useState(null)
   // One change at a time: a second one could overwrite a draft or be overtaken by an older reload.
-  const [busy, setBusy] = useState(false)
+  // It starts on, so that a change cannot be overtaken by the first load either.
+  const [busy, setBusy] = useState(true)
 
   const load = useCallback(
     () =>
@@ -22,7 +23,9 @@ export default function AdminPage() {
   )
 
   useEffect(() => {
-    load().catch((err) => setError(err.message))
+    load()
+      .catch((err) => setError(err.message))
+      .finally(() => setBusy(false))
   }, [load])
 
   // Makes a change, then reloads so the screen shows what the server has.
