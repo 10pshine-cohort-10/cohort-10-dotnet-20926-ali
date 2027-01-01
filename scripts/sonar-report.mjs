@@ -30,10 +30,12 @@ const metrics = 'bugs,vulnerabilities,code_smells,security_hotspots,coverage,dup
 const { component } = await get(`/api/measures/component?component=${key}&metricKeys=${metrics}`)
 const { issues } = await get(`/api/issues/search?componentKeys=${key}&resolved=false&ps=100`)
 const { hotspots } = await get(`/api/hotspots/search?project=${key}&ps=100`)
+const { profiles } = await get(`/api/qualityprofiles/search?project=${key}`)
 
 const where = (component_, line) => `${component_.replace(`${key}:`, '')}:${line ?? '-'}`
 const lines = [
   `Quality gate: ${gate.projectStatus.status}`,
+  `Rules: ${profiles.map((p) => `${p.language}=${p.name} (${p.activeRuleCount})`).join(', ')}`,
   component.measures.map((m) => `${m.metric}=${m.value}`).join(' '),
   // Informational notes go last, so they never hide a real problem.
   ...issues.toSorted((a, b) => Number(a.severity === 'INFO') - Number(b.severity === 'INFO')).map((i) => `${i.severity} ${i.rule} ${where(i.component, i.line)} ${i.message}`),
