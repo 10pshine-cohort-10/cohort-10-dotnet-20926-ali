@@ -50,7 +50,7 @@ test('a user signs up and manages a task from start to finish', async ({ page })
 })
 
 test('the admin adds a category', async ({ page }) => {
-  test.skip(!process.env.Admin__Email, 'needs the admin account of the CI run')
+  test.skip(!process.env.Admin__Email || !process.env.Admin__Password, 'needs the admin account of the CI run')
   const name = `Errands ${Date.now()}`
 
   await page.goto('/login')

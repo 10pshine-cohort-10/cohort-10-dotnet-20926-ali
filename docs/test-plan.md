@@ -52,7 +52,7 @@ CI runs the same on pushes to `main`, `develop` and `feature/**` and on pull req
 | TC-25 | Admin changes a role, also their own | Allowed / refused; the old token stops working | FR-17 | `AdminServicesTests`, `ApiEndpointTests`, `AdminPage.test.jsx` |
 | TC-26 | Add, rename, delete a category; duplicate name, also concurrently | Saved / 409; tasks kept | FR-16 | `ApiEndpointTests`, `AdminServicesTests` |
 | TC-27 | Too many sign-in attempts | 429 | NFR-02 | `ApiEndpointTests` |
-| TC-28 | First admin from configuration | Created once; no promotion | FR-04 | `AdminServicesTests` |
+| TC-28 | First admin from configuration | Created once, also by two instances; no promotion | FR-04 | `AdminServicesTests` |
 | TC-29 | Sign up to delete a task in a browser; admin adds a category | Succeeds | FR-01 to FR-17 | `e2e/app.spec.js` |
 
 Cases for later sprints are added with their features.

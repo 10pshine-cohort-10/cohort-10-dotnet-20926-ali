@@ -44,7 +44,21 @@ public class AdminSeeder(
         var admin = new User { FullName = "Administrator", Email = email, Role = UserRole.Admin };
         admin.PasswordHash = passwordHasher.HashPassword(admin, password);
         db.Users.Add(admin);
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Another instance may have created it since the check; then there is nothing left to do.
+            db.ChangeTracker.Clear();
+            if (await db.Users.AnyAsync(u => u.Email == email, cancellationToken))
+            {
+                return;
+            }
+
+            throw;
+        }
 
         logger.LogInformation("Created admin account {UserId}", admin.Id);
     }

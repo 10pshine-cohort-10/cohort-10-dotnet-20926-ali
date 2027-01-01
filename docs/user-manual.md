@@ -17,7 +17,7 @@ Screenshots use sample data.
 2. Enter your full name, email and a password of at least 8 characters.
 3. Choose **Create account**. You arrive on the dashboard.
 
-Next time, use **Log in**. You are logged out automatically after one hour.
+Next time, use **Log in**. You are logged out automatically after one hour, unless the server is set differently.
 
 ![Sign up](images/signup.png)
 
@@ -62,7 +62,7 @@ Select a title in the list to see all details.
 ## Administration
 Admins have an extra **Admin** page.
 
-- **Users:** change a role. It applies at once: that person is asked to sign in again. You cannot change your own.
+- **Users:** change a role. It applies at once: that person is asked to sign in again the next time the app contacts the server. You cannot change your own.
 - **Categories:** add, rename or delete. Tasks in a deleted category are kept.
 
 ![Admin](images/admin.png)

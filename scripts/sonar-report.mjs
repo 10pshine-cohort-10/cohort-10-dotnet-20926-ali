@@ -27,8 +27,10 @@ if (analysis?.status !== 'SUCCESS') throw new Error(`The analysis did not finish
 const gate = await get(`/api/qualitygates/project_status?projectKey=${key}`)
 const metrics = 'bugs,vulnerabilities,code_smells,security_hotspots,coverage,duplicated_lines_density'
 const { component } = await get(`/api/measures/component?component=${key}&metricKeys=${metrics}`)
-const { issues } = await get(`/api/issues/search?componentKeys=${key}&resolved=false&ps=100`)
-const { hotspots } = await get(`/api/hotspots/search?project=${key}&ps=100`)
+// The most severe issues come first, and what does not fit in one page is counted.
+const { issues, paging } = await get(`/api/issues/search?componentKeys=${key}&resolved=false&ps=100&s=SEVERITY&asc=false`)
+const { hotspots, paging: hotspotPaging } = await get(`/api/hotspots/search?project=${key}&ps=100`)
+const unlisted = paging.total - issues.length + hotspotPaging.total - hotspots.length
 const { profiles } = await get(`/api/qualityprofiles/search?project=${key}`)
 
 const where = (component_, line) => `${component_.replace(`${key}:`, '')}:${line ?? '-'}`
@@ -36,6 +38,7 @@ const lines = [
   `Quality gate: ${gate.projectStatus.status}`,
   `Rules: ${profiles.map((p) => `${p.language}=${p.name} (${p.activeRuleCount})`).join(', ')}`,
   component.measures.map((m) => `${m.metric}=${m.value}`).join(' '),
+  ...(unlisted > 0 ? [`${unlisted} more issues or hotspots are not listed here.`] : []),
   // Informational notes go last, so they never hide a real problem.
   ...issues.toSorted((a, b) => Number(a.severity === 'INFO') - Number(b.severity === 'INFO')).map((i) => `${i.severity} ${i.rule} ${where(i.component, i.line)} ${i.message}`),
   ...hotspots.map((h) => `HOTSPOT ${h.ruleKey} ${where(h.component, h.line)} ${h.message}`),
