@@ -16,6 +16,13 @@ export default function TaskListPage() {
   const [lookupError, setLookupError] = useState(null)
   const page = Number(params.get('page')) || 1
   const query = params.toString()
+  // A change of filters drops what was loaded, so that changing back cannot show an old copy.
+  const [shownQuery, setShownQuery] = useState(query)
+  if (shownQuery !== query) {
+    setShownQuery(query)
+    setLoaded(null)
+    setFailure(null)
+  }
   const result = loaded?.query === query ? loaded : null
   const error = failure?.query === query ? failure.message : null
 
