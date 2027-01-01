@@ -21,6 +21,13 @@ export default function TaskListPage() {
   // Both grow when the list is out of date: a change elsewhere, or an import here.
   const version = useTaskUpdates()
   const [imports, setImports] = useState(0)
+  // A change of filters drops what was loaded, so that changing back cannot show an old copy.
+  const [shownQuery, setShownQuery] = useState(query)
+  if (shownQuery !== query) {
+    setShownQuery(query)
+    setLoaded(null)
+    setFailure(null)
+  }
   const result = loaded?.query === query ? loaded : null
   const error = failure?.query === query ? failure.message : null
 
