@@ -1,7 +1,6 @@
 // Prints the SonarQube result of the CI run, and fails on bugs, vulnerabilities or a failed quality gate.
 const host = process.env.SONAR_HOST_URL
 const headers = { Authorization: `Basic ${Buffer.from(`${process.env.SONAR_TOKEN}:`).toString('base64')}` }
-const admin = { Authorization: `Basic ${Buffer.from('admin:admin').toString('base64')}` }
 const key = 'cohort-10-dotnet-20926-ali'
 
 // Failures show up on the run page.
@@ -10,8 +9,8 @@ process.on('uncaughtException', (error) => {
   process.exit(1)
 })
 
-const get = async (path, auth = admin) => {
-  const response = await fetch(`${host}${path}`, { headers: auth })
+const get = async (path) => {
+  const response = await fetch(`${host}${path}`, { headers })
   if (!response.ok) throw new Error(`${path}: ${response.status}`)
   return response.json()
 }
@@ -19,7 +18,7 @@ const get = async (path, auth = admin) => {
 // The server processes the upload after the scanner returns.
 let analysis
 for (let attempt = 0; attempt < 60 && !analysis; attempt++) {
-  const { queue, current } = await get(`/api/ce/component?component=${key}`, headers)
+  const { queue, current } = await get(`/api/ce/component?component=${key}`)
   if (queue.length === 0 && current) analysis = current
   else await new Promise((resolve) => setTimeout(resolve, 3000))
 }
