@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using TaskManagement.Api.Entities;
 
@@ -48,7 +49,7 @@ public class AdminSeeder(
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException exception) when (IsDuplicate(exception))
         {
             // Another instance may have created it since the check; then there is nothing left to do.
             db.ChangeTracker.Clear();
@@ -62,4 +63,13 @@ public class AdminSeeder(
 
         logger.LogInformation("Created admin account {UserId}", admin.Id);
     }
+
+    /// <summary>Whether the save failed because a unique value is already taken.</summary>
+    private static bool IsDuplicate(DbUpdateException exception) => exception.InnerException switch
+    {
+        SqlException sql => sql.Number is 2601 or 2627,
+        // SQLite, which the tests use.
+        { } other => other.Message.Contains("UNIQUE constraint failed", StringComparison.Ordinal),
+        null => false
+    };
 }

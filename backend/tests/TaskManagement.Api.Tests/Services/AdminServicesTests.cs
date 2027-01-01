@@ -113,7 +113,7 @@ public sealed class AdminServicesTests : IDisposable
     }
 
     /// <summary>Adds the same admin just before the seeder saves, like a second instance would.</summary>
-    private sealed class CompetingAdmin(TestDatabase database) : SaveChangesInterceptor
+    private sealed class CompetingAdmin(TestDatabase database, bool thenFail = false) : SaveChangesInterceptor
     {
         public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
@@ -121,8 +121,16 @@ public sealed class AdminServicesTests : IDisposable
             await using var other = database.CreateContext();
             other.Users.Add(new User { FullName = "Administrator", Email = "boss@example.com", PasswordHash = "x", Role = UserRole.Admin });
             await other.SaveChangesAsync(cancellationToken);
-            return result;
+            return thenFail ? throw new DbUpdateException("Unrelated failure") : result;
         }
+    }
+
+    [Fact]
+    public async Task Seeder_WhenSavingFailsForAnotherReason_Throws()
+    {
+        await using var db = _database.CreateContext(new CompetingAdmin(_database, thenFail: true));
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => Seeder("boss@example.com", "Passw0rd!", db).SeedAsync());
     }
 
     [Fact]
