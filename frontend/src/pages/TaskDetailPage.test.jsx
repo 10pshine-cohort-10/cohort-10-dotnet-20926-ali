@@ -72,6 +72,25 @@ describe('TaskDetailPage', () => {
     expect(screen.getByLabelText('Status').value).toBe('InProgress')
   })
 
+  it('does not bring a removed task back when a status answer arrives late', async () => {
+    let answer
+    vi.spyOn(tasksApi, 'get')
+      .mockResolvedValueOnce(task)
+      .mockRejectedValueOnce(Object.assign(new Error('Task 7 was not found.'), { status: 404 }))
+      .mockRejectedValue(new Error('Network problem'))
+    vi.spyOn(tasksApi, 'changeStatus').mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const view = open()
+    fireEvent.change(await screen.findByLabelText('Status'), { target: { value: 'Completed' } })
+
+    live.version += 1
+    view.rerender(screenTree())
+    await screen.findByText('Task 7 was not found.')
+    await act(async () => answer({ ...task, status: 'Completed' }))
+
+    await screen.findByText('Network problem')
+    expect(screen.queryByText('Fix login')).toBeNull()
+  })
+
   it('deletes only after confirmation', async () => {
     vi.spyOn(tasksApi, 'get').mockResolvedValue(task)
     const remove = vi.spyOn(tasksApi, 'remove').mockResolvedValue(null)

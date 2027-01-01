@@ -40,7 +40,10 @@ function TaskDetail({ id }) {
       .catch((err) => {
         if (cancelled) return
         // Deleted or no longer shared: stop showing the old copy.
-        if (err.status === 404) setTask(null)
+        if (err.status === 404) {
+          shown.current += 1
+          setTask(null)
+        }
         setLoadError(err.message)
       })
     return () => {

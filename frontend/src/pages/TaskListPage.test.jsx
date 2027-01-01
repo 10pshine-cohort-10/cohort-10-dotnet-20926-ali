@@ -43,7 +43,8 @@ describe('TaskListPage', () => {
 
     fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'Pending' } })
 
-    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ status: 'Pending', pageSize: 10 }))
+    await waitFor(() =>
+      expect(list).toHaveBeenLastCalledWith({ status: 'Pending', pageSize: 10 }, { signal: expect.any(AbortSignal) }))
   })
 
   it('keeps showing that the filter lists failed after the tasks load', async () => {
@@ -116,6 +117,16 @@ describe('TaskListPage', () => {
     }
 
     expect(list).toHaveBeenCalledTimes(2)
+  })
+
+  it('stops a request whose filters are gone', async () => {
+    const list = vi.spyOn(tasksApi, 'list').mockReturnValue(new Promise(() => {}))
+    open()
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(1))
+
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'Pending' } })
+
+    expect(list.mock.calls[0][1].signal.aborted).toBe(true)
   })
 
   it('says when nothing matches', async () => {

@@ -9,7 +9,7 @@ function errorMessage(data, status) {
 }
 
 /** Small fetch wrapper that adds the JWT and turns ProblemDetails errors into exceptions. */
-export async function apiFetch(path, { method = 'GET', body, headers = {}, auth = true } = {}) {
+export async function apiFetch(path, { method = 'GET', body, headers = {}, auth = true, signal } = {}) {
   const token = auth ? getSession()?.token : null
   // For a file upload the browser sets the content type, with the multipart boundary.
   const isForm = body instanceof FormData
@@ -21,6 +21,7 @@ export async function apiFetch(path, { method = 'GET', body, headers = {}, auth 
       ...headers,
     },
     body: body === undefined || isForm ? body : JSON.stringify(body),
+    signal,
   })
 
   const type = response.headers.get('content-type') ?? ''
@@ -50,7 +51,7 @@ const withQuery = (path, query) => {
 }
 
 export const tasksApi = {
-  list: (query = {}) => apiFetch(withQuery('/api/tasks', query)),
+  list: (query = {}, { signal } = {}) => apiFetch(withQuery('/api/tasks', query), { signal }),
   exportCsv: (query = {}) => apiFetch(withQuery('/api/tasks/export', query)),
   importCsv: (file) => {
     const form = new FormData()

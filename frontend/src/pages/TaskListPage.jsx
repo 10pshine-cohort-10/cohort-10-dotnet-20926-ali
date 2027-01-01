@@ -38,7 +38,7 @@ export default function TaskListPage() {
 
   // Loads the list for these filters, until they change or the page closes.
   useEffect(() => {
-    let closed = false
+    const abort = new AbortController()
     let timer = null
     let sent = 0
     let answered = 0
@@ -47,12 +47,12 @@ export default function TaskListPage() {
       const request = ++sent
       // A slow old answer never replaces a newer one.
       const isNews = () => {
-        if (closed || request < answered) return false
+        if (abort.signal.aborted || request < answered) return false
         answered = request
         return true
       }
       tasksApi
-        .list({ ...Object.fromEntries(new URLSearchParams(query)), pageSize: PAGE_SIZE })
+        .list({ ...Object.fromEntries(new URLSearchParams(query)), pageSize: PAGE_SIZE }, { signal: abort.signal })
         .then((data) => {
           if (!isNews()) return
           setLoaded({ ...data, query })
@@ -67,7 +67,7 @@ export default function TaskListPage() {
     }
     refresh.current()
     return () => {
-      closed = true
+      abort.abort()
       clearTimeout(timer)
     }
   }, [query])
