@@ -64,6 +64,15 @@ describe('TaskListPage', () => {
     expect(screen.getByText('Loading…')).toBeTruthy()
   })
 
+  it('still lets you go back when a page fails to load', async () => {
+    vi.spyOn(tasksApi, 'list').mockRejectedValue(new Error('Network problem'))
+    open('/tasks?page=2')
+
+    await screen.findByText('Network problem')
+
+    expect(screen.getByText('Previous').disabled).toBe(false)
+  })
+
   it('says when nothing matches', async () => {
     vi.spyOn(tasksApi, 'list').mockResolvedValue({ items: [], total: 0 })
     open('/tasks?search=zzz')

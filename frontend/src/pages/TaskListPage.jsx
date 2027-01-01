@@ -122,13 +122,14 @@ export default function TaskListPage() {
         </div>
       )}
 
-      {result && (pages > 1 || page > 1) && (
+      {(page > 1 || (result && pages > 1)) && (
         <div className="actions pager">
-          <button type="button" disabled={page <= 1} onClick={() => change('page', String(Math.min(page - 1, pages)))}>
+          <button type="button" disabled={page <= 1}
+            onClick={() => change('page', String(result ? Math.min(page - 1, pages) : page - 1))}>
             Previous
           </button>
-          <span>Page {page} of {pages}</span>
-          <button type="button" disabled={page >= pages} onClick={() => change('page', String(page + 1))}>
+          {result && <span>Page {page} of {pages}</span>}
+          <button type="button" disabled={!result || page >= pages} onClick={() => change('page', String(page + 1))}>
             Next
           </button>
         </div>
