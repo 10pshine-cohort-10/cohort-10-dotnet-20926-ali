@@ -7,7 +7,7 @@
 | Unit | xUnit | Services, token creation, middleware |
 | Data access | xUnit + SQLite in memory | Queries and constraints |
 | API | xUnit + `WebApplicationFactory` | Controllers, authentication, permissions |
-| Frontend | Vitest | Session and API client, screen behaviour |
+| Frontend | Vitest + Testing Library | Session, API client, screens |
 | Smoke | CI script | Migrations and sign-in on real SQL Server |
 | Static | oxlint, SonarQube, CodeRabbit | Code quality |
 
@@ -15,10 +15,10 @@
 
 ```bash
 cd backend && dotnet test
-cd frontend && npm test && npm run lint && npm run build
+cd ../frontend && npm test && npm run lint && npm run build
 ```
 
-CI runs the same on every push. A change is merged only when CI is green.
+CI runs the same on pushes to `main`, `develop` and `feature/**` and on pull requests into `main` or `develop`. A change is merged only when CI is green.
 
 ## Test cases
 
@@ -35,5 +35,16 @@ CI runs the same on every push. A change is merged only when CI is green.
 | TC-09 | Token contents | Role, issuer, audience, expiry | FR-04 | `JwtTokenServiceTests` |
 | TC-10 | Known and unknown errors | Mapped status; no internals in production | FR-19 | `ExceptionHandlingMiddlewareTests` |
 | TC-11 | Sign up, log in, load dashboard on SQL Server | Succeeds | FR-01, FR-02, FR-13 | `scripts/smoke-test.sh` |
+| TC-12 | Create, read, update, delete a task | 201, 200, 204, then 404 | FR-05, FR-07, FR-08, FR-09 | `ApiEndpointTests`, `TaskServiceTests` |
+| TC-13 | Another user opens a task; assignee deletes it | 404 / 403 | FR-04, NFR-03 | `ApiEndpointTests`, `TaskServiceTests` |
+| TC-14 | Assignee changes status | Allowed; edit refused | FR-12 | `TaskServiceTests` |
+| TC-15 | Bad title, priority, status, date, category or assignee | 400 | FR-11, FR-10 | `ApiEndpointTests`, `TaskServiceTests` |
+| TC-16 | Fill in and save the task form; server error | Sends values; shows message | FR-05, FR-08 | `TaskFormPage.test.jsx` |
+| TC-17 | Look up assignees | No email or password data | NFR-01 | `ApiEndpointTests` |
+| TC-18 | Search (including `%`), each filter, a page of results | Matching tasks and total | FR-15 | `TaskServiceTests` |
+| TC-19 | Page size over 100, page 0, unknown status | 400 | NFR-04 | `ApiEndpointTests` |
+| TC-20 | List screen: links, filter change, empty result | Correct requests and text | FR-06, FR-15 | `TaskListPage.test.jsx` |
+| TC-21 | Detail screen: status, delete with confirm, hidden actions | As permitted | FR-07, FR-09, FR-12 | `TaskDetailPage.test.jsx` |
+| TC-22 | Overdue marking | Only unfinished, past-due tasks | FR-11 | `format.test.js` |
 
 Cases for later sprints are added with their features.

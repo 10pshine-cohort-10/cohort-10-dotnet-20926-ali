@@ -6,9 +6,9 @@ A task management app where users sign up, create and assign tasks with prioriti
 categories and due dates, and track them on a dashboard. Admins see every task;
 regular users see the tasks assigned to or created by them.
 
-> **Status:** initial scaffold. Auth (register/login with JWT), the database schema,
-> logging, error handling and read-only task endpoints are in place. Task create/update/delete,
-> assignment and the full UI come in follow-up feature branches.
+> **Status:** sign-up and log-in with roles, task create, edit, delete and assignment, the
+> dashboard, and the task list with search, filters and detail are in place. Profile and admin
+> screens, the SonarQube gate and extras come in follow-up branches.
 
 Project documents (requirements, design, wireframes, backlogs, test plan) are in [docs/](docs/README.md).
 
@@ -53,7 +53,7 @@ sonar-project.properties
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
 - SQL Server: LocalDB (installed with Visual Studio), SQL Server Express/Developer, or Docker
-- [Node.js 20.19+ or 22.12+](https://nodejs.org/) and npm
+- [Node.js](https://nodejs.org/) 22.22.2+ (22.x), 24.15+ (24.x) or 26+, and npm
 
 ## Running the backend
 
@@ -116,8 +116,12 @@ has ready-made requests (VS Code REST Client / Visual Studio / Rider).
 | GET    | `/health`             | anonymous       | Health check |
 | POST   | `/api/auth/register`  | anonymous       | Create an account (role `User`), returns a JWT |
 | POST   | `/api/auth/login`     | anonymous       | Log in, returns a JWT |
-| GET    | `/api/tasks`          | bearer token    | Tasks visible to the caller (admins: all) |
+| GET    | `/api/tasks`          | bearer token    | Visible tasks, paged; `search`, `status`, `priority`, `categoryId`, `assigneeId`, `page`, `pageSize` |
 | GET    | `/api/tasks/summary`  | bearer token    | Pending / in-progress / completed counts for the dashboard |
+| GET, PUT, DELETE | `/api/tasks/{id}` | bearer token | Read, update or delete a task |
+| POST   | `/api/tasks`          | bearer token    | Create a task |
+| PATCH  | `/api/tasks/{id}/status` | bearer token | Change status |
+| GET    | `/api/users`, `/api/categories` | bearer token | Lists for the task form |
 
 Errors are returned as RFC 7807 `application/problem+json` by `ExceptionHandlingMiddleware`.
 
@@ -174,9 +178,10 @@ so start the backend first. To call a different API, copy `.env.example` to `.en
 | `/login`      | Log in |
 | `/signup`     | Sign up |
 | `/dashboard`  | Task counts by status (admins see all tasks) |
-| `/tasks`      | Task list |
-| `/tasks/new`  | New task (stub) |
-| `/tasks/:id`  | Task detail (stub) |
+| `/tasks`      | Task list with search and filters |
+| `/tasks/new`  | New task |
+| `/tasks/:id/edit` | Edit task |
+| `/tasks/:id`  | Task detail: status, edit, delete |
 | `/profile`    | User profile |
 
 Other scripts: `npm test`, `npm run build`, `npm run lint`, `npm run preview`.
@@ -213,7 +218,7 @@ dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
 - [x] Project scaffold, EF Core schema and initial migration
 - [x] Serilog logging and global exception handling
 - [x] JWT register/login with Admin/User roles
-- [ ] Task CRUD with assignment, priorities, categories and due dates
+- [x] Task CRUD with assignment, priorities, categories and due dates
 - [ ] Category management and admin user management
-- [ ] Full React dashboard, task list filters, task forms
+- [x] Full React dashboard, task list filters, task forms
 - [ ] More unit and integration tests, SonarQube quality gate
