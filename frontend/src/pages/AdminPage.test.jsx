@@ -34,6 +34,13 @@ describe('AdminPage', () => {
     await waitFor(() => expect(change).toHaveBeenCalledWith(2, 'Admin'))
   })
 
+  it('does not allow a change before the lists have loaded', async () => {
+    lookupsApi.categories.mockReturnValue(new Promise(() => {}))
+    open()
+
+    expect(screen.getByText('Add').disabled).toBe(true)
+  })
+
   it('says a change was saved when only the reload fails', async () => {
     vi.spyOn(categoriesApi, 'create').mockResolvedValue({})
     open()

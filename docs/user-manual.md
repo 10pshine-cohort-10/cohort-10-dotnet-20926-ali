@@ -28,7 +28,7 @@ Admins see the counts for everyone.
 ![Dashboard](images/dashboard.png)
 
 ## Find tasks
-**Tasks** lists the tasks you created or were assigned. Tasks due soonest come first; late ones are marked *overdue*.
+**Tasks** lists the tasks you created or were assigned; admins see everyone's. Tasks due soonest come first; late ones are marked *overdue*.
 
 - **Search** looks in titles and descriptions.
 - **Status**, **Priority**, **Category** and **Assignee** narrow the list. Filters can be combined.
