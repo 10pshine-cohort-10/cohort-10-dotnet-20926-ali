@@ -70,13 +70,22 @@ describe('TaskListPage', () => {
     expect(screen.getByText('Loading…')).toBeTruthy()
   })
 
-  it('still lets you go back when a page fails to load', async () => {
-    vi.spyOn(tasksApi, 'list').mockRejectedValue(new Error('Network problem'))
-    open('/tasks?page=2')
-
+  it('goes back a page, keeping the filters, when a page fails to load', async () => {
+    const list = vi.spyOn(tasksApi, 'list').mockRejectedValue(new Error('Network problem'))
+    open('/tasks?status=Pending&page=2')
     await screen.findByText('Network problem')
 
-    expect(screen.getByText('Previous').disabled).toBe(false)
+    fireEvent.click(screen.getByText('Previous'))
+
+    await waitFor(() => expect(list.mock.lastCall[0]).toEqual({ status: 'Pending', page: '1', pageSize: 10 }))
+  })
+
+  it('shows no pager while a page loads', () => {
+    vi.spyOn(tasksApi, 'list').mockReturnValue(new Promise(() => {}))
+    open('/tasks?page=2')
+
+    expect(screen.getByText('Loading…')).toBeTruthy()
+    expect(screen.queryByText('Previous')).toBeNull()
   })
 
   it('shows an answer that a live update overtook', async () => {

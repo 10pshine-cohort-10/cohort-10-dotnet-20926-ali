@@ -88,6 +88,8 @@ export default function TaskListPage() {
 
   const filtered = FILTERS.some((name) => params.has(name))
   const pages = result ? Math.max(1, Math.ceil(result.total / PAGE_SIZE)) : 1
+  // Hidden while loading. After a failed load it stays, so that there is a way back.
+  const paged = result ? pages > 1 || page > 1 : Boolean(error) && page > 1
 
   const filter = (name, label, options) => (
     <label>
@@ -153,7 +155,7 @@ export default function TaskListPage() {
         </div>
       )}
 
-      {(page > 1 || (result && pages > 1)) && (
+      {paged && (
         <div className="actions pager">
           <button type="button" disabled={page <= 1}
             onClick={() => change('page', String(result ? Math.min(page - 1, pages) : page - 1))}>
