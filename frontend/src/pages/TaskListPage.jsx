@@ -39,10 +39,15 @@ export default function TaskListPage() {
         .list({ ...Object.fromEntries(new URLSearchParams(query)), pageSize: PAGE_SIZE })
         .then((data) => {
           if (cancelled) return
-          setResult(data)
+          setResult({ ...data, query })
           setError(null)
         })
-        .catch((err) => !cancelled && setError(err.message))
+        .catch((err) => {
+          if (cancelled) return
+          // Rows loaded for other filters must not stay under the new ones.
+          setResult((current) => (current?.query === query ? current : null))
+          setError(err.message)
+        })
     }, 250)
     return () => {
       cancelled = true

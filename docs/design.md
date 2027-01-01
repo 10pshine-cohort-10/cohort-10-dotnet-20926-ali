@@ -87,7 +87,8 @@ All routes except register, login and health need a bearer token.
 | GET | `/api/users/me` | Profile | 3 |
 | GET | `/api/users/manage` | Users with roles (Admin) | 3 |
 | PUT | `/api/users/{id}/role` | Change role (Admin) | 3 |
-| POST, PUT, DELETE | `/api/categories` | Manage categories (Admin) | 3 |
+| POST | `/api/categories` | Add a category (Admin) | 3 |
+| PUT, DELETE | `/api/categories/{id}` | Rename or delete a category (Admin) | 3 |
 | GET | `/api/tasks/export` | Download tasks as CSV; same filters as the list | 5 |
 | POST | `/api/tasks/import` | Upload a CSV file (form field `file`) | 5 |
 | WebSocket | `/hubs/tasks` | SignalR: announces `tasksChanged` | 5 |

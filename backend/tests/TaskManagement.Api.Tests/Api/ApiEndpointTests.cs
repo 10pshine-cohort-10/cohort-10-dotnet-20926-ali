@@ -99,7 +99,7 @@ public class ApiEndpointTests(ApiFactory factory)
         {
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             db.Tasks.Add(new TaskItem { Title = "Mine", CreatedById = myId, Status = TaskItemStatus.InProgress, Priority = TaskPriority.High });
-            db.Tasks.Add(new TaskItem { Title = "Theirs", CreatedById = otherId });
+            db.Tasks.Add(new TaskItem { Title = "Mine elsewhere", CreatedById = otherId, Status = TaskItemStatus.InProgress });
             await db.SaveChangesAsync();
         }
 
@@ -152,6 +152,7 @@ public class ApiEndpointTests(ApiFactory factory)
     [InlineData("""{ "title": "   " }""")]
     [InlineData("""{ "title": "x", "priority": "Urgent" }""")]
     [InlineData("""{ "title": "x", "status": 2 }""")]
+    [InlineData("""{ "title": "x", "status": "InProgress, Completed" }""")]
     [InlineData("""{ "title": "x", "dueDate": "tomorrow" }""")]
     public async Task Create_WithBadInput_ReturnsBadRequest(string json)
     {
