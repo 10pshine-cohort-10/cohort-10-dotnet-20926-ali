@@ -21,6 +21,8 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Testing");
         builder.UseSetting("Jwt:Key", "integration-test-signing-key-0123456789");
         builder.UseSetting("RateLimiting:AuthPerMinute", "1000");
+        // An admin configured on this machine must not be seeded before the schema exists.
+        builder.UseSetting("Admin:Email", "");
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<AppDbContext>>();

@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using TaskManagement.Api.Data;
 using TaskManagement.Api.Dtos;
@@ -37,9 +38,17 @@ public class UserService(AppDbContext db, ILogger<UserService> logger) : IUserSe
             throw new ForbiddenException("You cannot change your own role.");
         }
 
+        // One serializable transaction, so that two admins cannot demote each other at the same moment.
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+        if (!await db.Users.AnyAsync(u => u.Id == caller.Id && u.Role == UserRole.Admin, cancellationToken))
+        {
+            throw new ForbiddenException("Only an admin can change roles.");
+        }
+
         var user = await FindAsync(id, cancellationToken);
         user.Role = role;
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         logger.LogInformation("User {AdminId} set the role of user {UserId} to {Role}", caller.Id, id, role);
         return ToDto(user);

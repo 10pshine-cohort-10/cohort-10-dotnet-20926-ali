@@ -7,8 +7,8 @@ categories and due dates, and track them on a dashboard. Admins see every task;
 regular users see the tasks assigned to or created by them.
 
 > **Status:** sign-up and log-in with roles, task create, edit, delete and assignment, the
-> dashboard, and the task list with search, filters and detail are in place. Profile and admin
-> screens, the SonarQube gate and extras come in follow-up branches.
+> dashboard, the task list with search, filters and detail, and the profile and admin screens are
+> in place. The SonarQube gate and extras come in follow-up branches.
 
 Project documents (requirements, design, wireframes, backlogs, test plan) are in [docs/](docs/README.md).
 
@@ -124,7 +124,8 @@ has ready-made requests (VS Code REST Client / Visual Studio / Rider).
 | GET    | `/api/users`, `/api/categories` | bearer token | Lists for the task form |
 | GET    | `/api/users/me`       | bearer token    | Profile |
 | GET, PUT | `/api/users/manage`, `/api/users/{id}/role` | Admin | Users and roles |
-| POST, PUT, DELETE | `/api/categories` | Admin | Manage categories |
+| POST   | `/api/categories`     | Admin           | Add a category |
+| PUT, DELETE | `/api/categories/{id}` | Admin      | Rename or delete a category |
 
 Errors are returned as RFC 7807 `application/problem+json` by `ExceptionHandlingMiddleware`.
 
@@ -226,6 +227,6 @@ dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
 - [x] Serilog logging and global exception handling
 - [x] JWT register/login with Admin/User roles
 - [x] Task CRUD with assignment, priorities, categories and due dates
-- [ ] Category management and admin user management
+- [x] Category management and admin user management
 - [x] Full React dashboard, task list filters, task forms
 - [ ] More unit and integration tests, SonarQube quality gate

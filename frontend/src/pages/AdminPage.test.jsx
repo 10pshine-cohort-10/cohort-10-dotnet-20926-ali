@@ -34,6 +34,20 @@ describe('AdminPage', () => {
     await waitFor(() => expect(change).toHaveBeenCalledWith(2, 'Admin'))
   })
 
+  it('says a change was saved when only the reload fails', async () => {
+    vi.spyOn(categoriesApi, 'create').mockResolvedValue({})
+    open()
+    await screen.findByText('Work')
+    lookupsApi.categories.mockRejectedValue(new Error('Offline'))
+
+    const input = screen.getByLabelText('New category')
+    fireEvent.change(input, { target: { value: 'Errands' } })
+    fireEvent.click(screen.getByText('Add'))
+
+    expect((await screen.findByRole('alert')).textContent).toBe('Saved, but the lists could not be reloaded: Offline')
+    expect(input.value).toBe('')
+  })
+
   it('adds a category and shows why it failed', async () => {
     const create = vi
       .spyOn(categoriesApi, 'create')

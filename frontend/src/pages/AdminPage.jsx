@@ -9,6 +9,8 @@ export default function AdminPage() {
   const [name, setName] = useState('')
   const [editing, setEditing] = useState(null)
   const [error, setError] = useState(null)
+  // One change at a time: a second one could overwrite a draft or be overtaken by an older reload.
+  const [busy, setBusy] = useState(false)
 
   const load = useCallback(
     () =>
@@ -26,14 +28,22 @@ export default function AdminPage() {
   // Makes a change, then reloads so the screen shows what the server has.
   const run = async (action) => {
     setError(null)
+    setBusy(true)
     try {
       await action()
-      await load()
-      return true
     } catch (err) {
       setError(err.message)
+      setBusy(false)
       return false
     }
+    // The change is made, so a failed reload is reported as just that.
+    try {
+      await load()
+    } catch (err) {
+      setError(`Saved, but the lists could not be reloaded: ${err.message}`)
+    }
+    setBusy(false)
+    return true
   }
 
   const addCategory = async (event) => {
@@ -71,7 +81,7 @@ export default function AdminPage() {
                 <td>{u.fullName}</td>
                 <td>{u.email}</td>
                 <td>
-                  <select aria-label={`Role of ${u.fullName}`} value={u.role} disabled={u.id === me.id}
+                  <select aria-label={`Role of ${u.fullName}`} value={u.role} disabled={busy || u.id === me.id}
                     onChange={(e) => run(() => usersApi.changeRole(u.id, e.target.value))}>
                     <option value="User">User</option>
                     <option value="Admin">Admin</option>
@@ -92,10 +102,10 @@ export default function AdminPage() {
                 {editing?.id === category.id ? (
                   <td colSpan={2}>
                     <form className="actions" onSubmit={renameCategory}>
-                      <input aria-label="Category name" required maxLength={50} value={editing.name}
+                      <input aria-label="Category name" required maxLength={50} value={editing.name} disabled={busy}
                         onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
-                      <button type="submit">Save</button>
-                      <button type="button" onClick={() => setEditing(null)}>Cancel</button>
+                      <button type="submit" disabled={busy}>Save</button>
+                      <button type="button" disabled={busy} onClick={() => setEditing(null)}>Cancel</button>
                     </form>
                   </td>
                 ) : (
@@ -103,8 +113,8 @@ export default function AdminPage() {
                     <td>{category.name}</td>
                     <td>
                       <div className="actions">
-                        <button type="button" onClick={() => setEditing(category)}>Rename</button>
-                        <button type="button" className="danger" onClick={() => removeCategory(category)}>Delete</button>
+                        <button type="button" disabled={busy} onClick={() => setEditing(category)}>Rename</button>
+                        <button type="button" className="danger" disabled={busy} onClick={() => removeCategory(category)}>Delete</button>
                       </div>
                     </td>
                   </>
@@ -118,9 +128,9 @@ export default function AdminPage() {
       <form className="inline-form" onSubmit={addCategory}>
         <label>
           New category
-          <input required maxLength={50} value={name} onChange={(e) => setName(e.target.value)} />
+          <input required maxLength={50} value={name} disabled={busy} onChange={(e) => setName(e.target.value)} />
         </label>
-        <button type="submit">Add</button>
+        <button type="submit" disabled={busy}>Add</button>
       </form>
     </section>
   )
