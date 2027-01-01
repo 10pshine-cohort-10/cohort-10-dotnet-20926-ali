@@ -9,12 +9,15 @@ const PAGE_SIZE = 10
 export default function TaskListPage() {
   // Filters live in the URL, so they survive "back" and can be linked to.
   const [params, setParams] = useSearchParams()
-  const [result, setResult] = useState(null)
-  const [error, setError] = useState(null)
+  // Each answer keeps the query it was for, so that it is never shown under other filters.
+  const [loaded, setLoaded] = useState(null)
+  const [failure, setFailure] = useState(null)
   const [lookups, setLookups] = useState({ users: [], categories: [] })
   const [lookupError, setLookupError] = useState(null)
   const page = Number(params.get('page')) || 1
   const query = params.toString()
+  const result = loaded?.query === query ? loaded : null
+  const error = failure?.query === query ? failure.message : null
 
   useEffect(() => {
     let cancelled = false
@@ -34,15 +37,10 @@ export default function TaskListPage() {
         .list({ ...Object.fromEntries(new URLSearchParams(query)), pageSize: PAGE_SIZE })
         .then((data) => {
           if (cancelled) return
-          setResult({ ...data, query })
-          setError(null)
+          setLoaded({ ...data, query })
+          setFailure(null)
         })
-        .catch((err) => {
-          if (cancelled) return
-          // Rows loaded for other filters must not stay under the new ones.
-          setResult((current) => (current?.query === query ? current : null))
-          setError(err.message)
-        })
+        .catch((err) => !cancelled && setFailure({ query, message: err.message }))
     }, 250)
     return () => {
       cancelled = true
@@ -124,7 +122,7 @@ export default function TaskListPage() {
         </div>
       )}
 
-      {(pages > 1 || page > 1) && (
+      {result && (pages > 1 || page > 1) && (
         <div className="actions pager">
           <button type="button" disabled={page <= 1} onClick={() => change('page', String(Math.min(page - 1, pages)))}>
             Previous
