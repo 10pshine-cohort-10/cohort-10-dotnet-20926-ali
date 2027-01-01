@@ -23,7 +23,13 @@ test('a user signs up and manages a task from start to finish', async ({ page })
 
   await page.getByLabel('Search').fill('nothing like this')
   await expect(page.getByText('No tasks match these filters.')).toBeVisible()
-  await page.getByLabel('Search').fill('report')
+  // Typing in the middle of the search text leaves the cursor there.
+  const search = page.getByLabel('Search')
+  await search.fill('rert')
+  await search.press('ArrowLeft')
+  await search.press('ArrowLeft')
+  await search.pressSequentially('po', { delay: 50 })
+  await expect(search).toHaveValue('report')
   await page.getByRole('link', { name: 'Write the report' }).click()
 
   // The list page has a "Status" filter too, so wait for the task itself first.

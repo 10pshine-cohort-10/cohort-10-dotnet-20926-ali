@@ -16,7 +16,8 @@ import TaskListPage from './pages/TaskListPage'
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
+      {/* Without this the search box, whose text lives in the URL, moves the cursor to the end. */}
+      <BrowserRouter useTransitions={false}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
