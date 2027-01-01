@@ -81,6 +81,19 @@ public static class TaskCsv
             while (await csv.ReadAsync())
             {
                 cancellationToken.ThrowIfCancellationRequested();
+
+                // A quote that never closes hides every line after it, so unused columns are read too.
+                for (var index = 0; index < csv.Parser.Count; index++)
+                {
+                    _ = csv.GetField(index);
+                }
+
+                // The parser skips blank lines; a placeholder for each keeps the row numbers right.
+                while (rows.Count < csv.Parser.Row - 2)
+                {
+                    rows.Add(Blank);
+                }
+
                 var row = new TaskCsvRow(
                     Field("Title"), Field("Description"), Field("Priority"), Field("Status"),
                     Field("DueDate"), Field("Category"), Field("Assignee"));
@@ -125,9 +138,15 @@ public static class TaskCsv
             : throw new Exceptions.BadRequestException("The file needs a header row with a Title column.");
     }
 
-    private static string Protect(string value) =>
-        value.Length > 0 && FormulaStarts.Contains(value[0]) ? $"'{value}" : value;
+    // Apostrophes are looked past, so that text which already has one reads back unchanged.
+    private static bool LooksLikeFormula(string value)
+    {
+        var rest = value.AsSpan().TrimStart('\'');
+        return rest.Length > 0 && FormulaStarts.Contains(rest[0]);
+    }
+
+    private static string Protect(string value) => LooksLikeFormula(value) ? $"'{value}" : value;
 
     private static string Restore(string value) =>
-        value.Length > 1 && value[0] == '\'' && FormulaStarts.Contains(value[1]) ? value[1..] : value;
+        value.StartsWith('\'') && LooksLikeFormula(value) ? value[1..] : value;
 }

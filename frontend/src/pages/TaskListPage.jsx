@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { lookupsApi, tasksApi } from '../api/client'
 import { useTaskUpdates } from '../api/useTaskUpdates'
@@ -34,23 +34,30 @@ export default function TaskListPage() {
     }
   }, [])
 
+  // Requests are numbered so that a slow old answer never replaces a newer one. One already on its way
+  // is still used after a live update: with frequent updates, none would finish otherwise.
+  const sent = useRef(0)
+  const answered = useRef(0)
+
   useEffect(() => {
-    let cancelled = false
     // A short pause avoids one request per typed letter.
     const timer = setTimeout(() => {
+      const request = ++sent.current
+      const isNews = () => {
+        if (request < answered.current) return false
+        answered.current = request
+        return true
+      }
       tasksApi
         .list({ ...Object.fromEntries(new URLSearchParams(query)), pageSize: PAGE_SIZE })
         .then((data) => {
-          if (cancelled) return
+          if (!isNews()) return
           setLoaded({ ...data, query })
           setFailure(null)
         })
-        .catch((err) => !cancelled && setFailure({ query, message: err.message }))
+        .catch((err) => isNews() && setFailure({ query, message: err.message }))
     }, 250)
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
+    return () => clearTimeout(timer)
   }, [query, version, imports])
 
   const change = (name, value) =>
@@ -132,13 +139,14 @@ export default function TaskListPage() {
         </div>
       )}
 
-      {result && (pages > 1 || page > 1) && (
+      {(page > 1 || (result && pages > 1)) && (
         <div className="actions pager">
-          <button type="button" disabled={page <= 1} onClick={() => change('page', String(Math.min(page - 1, pages)))}>
+          <button type="button" disabled={page <= 1}
+            onClick={() => change('page', String(result ? Math.min(page - 1, pages) : page - 1))}>
             Previous
           </button>
-          <span>Page {page} of {pages}</span>
-          <button type="button" disabled={page >= pages} onClick={() => change('page', String(page + 1))}>
+          {result && <span>Page {page} of {pages}</span>}
+          <button type="button" disabled={!result || page >= pages} onClick={() => change('page', String(page + 1))}>
             Next
           </button>
         </div>

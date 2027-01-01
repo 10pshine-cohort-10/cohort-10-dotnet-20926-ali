@@ -123,7 +123,13 @@ public class TaskService(
         }
 
         logger.LogInformation("User {UserId} moved task {TaskId} to {Status}", caller.Id, id, status);
-        await NotifyAsync(task.CreatedById, task.AssigneeId);
+
+        // Read again: someone the task was reassigned to meanwhile must hear about this change too.
+        var assigneeId = await db.Tasks
+            .Where(t => t.Id == id)
+            .Select(t => t.AssigneeId)
+            .SingleOrDefaultAsync(CancellationToken.None);
+        await NotifyAsync(task.CreatedById, task.AssigneeId, assigneeId);
         return task with { Status = status, UpdatedAt = now };
     }
 

@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -39,6 +40,30 @@ public sealed class TaskServiceTests : IDisposable
 
     private Task<PagedResult<TaskSummaryDto>> ListAsync(Caller caller, TaskQuery? query = null) =>
         _service.ListAsync(caller, query ?? new TaskQuery());
+
+    /// <summary>Reassigns the task just before the status is written, like a second request would.</summary>
+    private sealed class CompetingReassignment(TestDatabase database, int assigneeId) : DbCommandInterceptor
+    {
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            await using var other = database.CreateContext();
+            await other.Tasks.ExecuteUpdateAsync(set => set.SetProperty(t => t.AssigneeId, assigneeId), cancellationToken);
+            return result;
+        }
+    }
+
+    [Fact]
+    public async Task ChangeStatus_WhenReassignedMeanwhile_TellsTheNewAssigneeToo()
+    {
+        var task = await CreateAsync();
+        await using var db = _database.CreateContext(new CompetingReassignment(_database, Stranger.Id));
+        var service = new TaskService(db, TimeProvider.System, _notifier, NullLogger<TaskService>.Instance);
+
+        await service.ChangeStatusAsync(Creator, task.Id, TaskItemStatus.Completed);
+
+        Assert.Equal([Creator.Id, Assignee.Id, Stranger.Id], _notifier.Calls[^1].Order());
+    }
 
     [Fact]
     public async Task Create_SavesAllFields()

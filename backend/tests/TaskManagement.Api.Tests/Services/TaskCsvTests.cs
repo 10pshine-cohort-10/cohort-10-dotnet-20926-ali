@@ -25,6 +25,8 @@ public class TaskCsvTests
     [InlineData("+92 300")]
     [InlineData("-5 percent")]
     [InlineData("@team")]
+    [InlineData("'=1+1")]
+    [InlineData("''-5")]
     public async Task FormulaLikeText_IsWrittenAsPlainTextAndRestored(string title)
     {
         var bytes = await TaskCsv.WriteAsync([new TaskCsvRow(title, "", "", "", "", "", "")]);
@@ -38,7 +40,7 @@ public class TaskCsvTests
     {
         var rows = await ReadAsync("priority, TITLE \r\nLow,First\r\n\r\nHigh,Second\r\n");
 
-        Assert.Equal(["First", "Second"], rows.Select(r => r.Title));
+        Assert.Equal(["First", "", "Second"], rows.Select(r => r.Title));
         Assert.Equal("Low", rows[0].Priority);
         Assert.Equal("", rows[0].Description);
     }
@@ -56,9 +58,18 @@ public class TaskCsvTests
     [InlineData("Name,Priority\nTask,Low\n")]
     [InlineData("Title\nbad\"quote\n")]
     [InlineData("Title\n\"never closed\n")]
+    [InlineData("Title,Notes\nFirst,a\nSecond,\"never closed\nThird,c\n")]
     public async Task Read_UnusableFile_ThrowsBadRequest(string text)
     {
         await Assert.ThrowsAsync<BadRequestException>(() => ReadAsync(text));
+    }
+
+    [Fact]
+    public async Task Read_BlankLines_KeepTheirPlaceInTheRowNumbers()
+    {
+        var rows = await ReadAsync("\nTitle\n\n\n\"Two\nlines\"\n\nLast\n");
+
+        Assert.Equal(["", "", "", "Two\nlines", "", "Last"], rows.Select(r => r.Title));
     }
 
     [Fact]

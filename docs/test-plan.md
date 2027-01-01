@@ -44,8 +44,8 @@ CI runs the same on pushes to `main`, `develop` and `feature/**` and on pull req
 | TC-17 | Look up assignees | No email or password data | NFR-01 | `ApiEndpointTests` |
 | TC-18 | Search (including `%`), each filter, a page of results | Matching tasks and total | FR-15 | `TaskServiceTests` |
 | TC-19 | Page size over 100, page 0, unknown status | 400 | NFR-04 | `ApiEndpointTests` |
-| TC-20 | List screen: links, filter change, empty result | Correct requests and text | FR-06, FR-15 | `TaskListPage.test.jsx` |
-| TC-21 | Detail screen: status, delete with confirm, hidden actions | As permitted | FR-07, FR-09, FR-12 | `TaskDetailPage.test.jsx` |
+| TC-20 | List screen: links, filter change, empty result, failed page, overtaken answer | Correct requests and text | FR-06, FR-15 | `TaskListPage.test.jsx` |
+| TC-21 | Detail screen: status, delete with confirm, late answer, hidden actions | As permitted | FR-07, FR-09, FR-12 | `TaskDetailPage.test.jsx` |
 | TC-22 | Overdue marking | Only unfinished, past-due tasks | FR-11 | `format.test.js` |
 | TC-23 | View profile and log out | Own details; back to login | FR-14, FR-03 | `ApiEndpointTests`, `ProfilePage.test.jsx` |
 | TC-24 | A User calls admin routes | 403 | FR-04 | `ApiEndpointTests` |
@@ -55,9 +55,9 @@ CI runs the same on pushes to `main`, `develop` and `feature/**` and on pull req
 | TC-28 | First admin from configuration | Created once, also by two instances; no promotion | FR-04 | `AdminServicesTests` |
 | TC-29 | Sign up to delete a task in a browser; admin adds a category | Succeeds | FR-01 to FR-17 | `e2e/app.spec.js` |
 | TC-30 | Export with filters, and as another user | Only visible, matching tasks | FR-20, NFR-03 | `TaskTransferServiceTests` |
-| TC-31 | Import valid and invalid rows | Valid saved; others reported by row; empty rows ignored | FR-20 | `TaskTransferServiceTests`, `ApiEndpointTests` |
+| TC-31 | Import valid and invalid rows | Valid saved; others reported by row; empty rows ignored, blank lines counted | FR-20 | `TaskTransferServiceTests`, `ApiEndpointTests` |
 | TC-32 | Round trip, formula text, broken or oversized file | Same data; no formulas; 400 | FR-20 | `TaskCsvTests` |
 | TC-33 | Export and import buttons | Download; result shown | FR-20 | `CsvActions.test.jsx` |
-| TC-34 | Change a task while others are connected | Only involved users are told | FR-21, NFR-03 | `LiveUpdateTests`, `TaskServiceTests` |
-| TC-35 | Assign a task with the assignee on the dashboard | Count updates without reload | FR-21 | `e2e/app.spec.js`, `useTaskUpdates.test.jsx` |
+| TC-34 | Change a task while others are connected | Only involved users are told, also after a reassignment | FR-21, NFR-03 | `LiveUpdateTests`, `TaskServiceTests` |
+| TC-35 | Assign a task with the assignee on the dashboard | Count updates without reload; a failed connection is retried | FR-21 | `e2e/app.spec.js`, `useTaskUpdates.test.jsx` |
 | TC-36 | Category deleted while a file is imported | 409; nothing saved | FR-20 | `TaskTransferServiceTests` |

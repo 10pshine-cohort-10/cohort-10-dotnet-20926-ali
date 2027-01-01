@@ -31,18 +31,36 @@ describe('useTaskUpdates', () => {
   afterEach(() => {
     cleanup()
     clearSession()
+    vi.useRealTimers()
   })
 
-  it('counts changes and reconnections, and disconnects when unused', async () => {
+  const signIn = () =>
     saveSession({ token: 'abc', expiresAt: new Date(Date.now() + 60_000).toISOString(), userId: 1 })
+
+  it('counts the connection, changes and reconnections, and disconnects when unused', async () => {
+    signIn()
     const { result, unmount } = renderHook(() => useTaskUpdates())
+    await act(async () => {})
+    expect(result.current).toBe(1)
 
     act(() => hub.handlers.tasksChanged())
     act(() => hub.handlers.reconnected())
-    expect(result.current).toBe(2)
+    expect(result.current).toBe(3)
 
     unmount()
     await vi.waitFor(() => expect(hub.stop).toHaveBeenCalled())
+  })
+
+  it('tries again when the first connection fails', async () => {
+    vi.useFakeTimers()
+    signIn()
+    hub.start.mockRejectedValueOnce(new Error('offline'))
+    const { result } = renderHook(() => useTaskUpdates())
+
+    await act(() => vi.advanceTimersByTimeAsync(2000))
+
+    expect(hub.start).toHaveBeenCalledTimes(2)
+    expect(result.current).toBe(1)
   })
 
   it('does not connect without a session', () => {

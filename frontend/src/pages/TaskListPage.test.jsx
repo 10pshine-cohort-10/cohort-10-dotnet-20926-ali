@@ -1,8 +1,12 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { lookupsApi, tasksApi } from '../api/client'
 import TaskListPage from './TaskListPage'
+
+// Raising the number stands for a live update.
+const live = vi.hoisted(() => ({ version: 0 }))
+vi.mock('../api/useTaskUpdates', () => ({ useTaskUpdates: () => live.version }))
 
 const task = { id: 7, title: 'Fix login', status: 'InProgress', priority: 'High', dueDate: null, assigneeName: 'Sam Lee' }
 
@@ -62,6 +66,36 @@ describe('TaskListPage', () => {
 
     expect(screen.queryByText('Fix login')).toBeNull()
     expect(screen.getByText('Loading…')).toBeTruthy()
+  })
+
+  it('still lets you go back when a page fails to load', async () => {
+    vi.spyOn(tasksApi, 'list').mockRejectedValue(new Error('Network problem'))
+    open('/tasks?page=2')
+
+    await screen.findByText('Network problem')
+
+    expect(screen.getByText('Previous').disabled).toBe(false)
+  })
+
+  it('shows an answer that a live update overtook', async () => {
+    let answer
+    const list = vi.spyOn(tasksApi, 'list')
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+      .mockReturnValue(new Promise(() => {}))
+    const tree = () => (
+      <MemoryRouter>
+        <TaskListPage />
+      </MemoryRouter>
+    )
+    const view = render(tree())
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(1))
+
+    live.version += 1
+    view.rerender(tree())
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
+    await act(async () => answer({ items: [task], total: 1 }))
+
+    expect(screen.getByText('Fix login')).toBeTruthy()
   })
 
   it('says when nothing matches', async () => {

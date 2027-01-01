@@ -16,6 +16,7 @@ function TaskDetail({ id }) {
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const version = useTaskUpdates()
+  const [reloads, setReloads] = useState(0)
   const mounted = useRef(true)
 
   useEffect(() => {
@@ -43,7 +44,7 @@ function TaskDetail({ id }) {
     return () => {
       cancelled = true
     }
-  }, [id, version])
+  }, [id, version, reloads])
 
   const run = async (action) => {
     setError(null)
@@ -57,7 +58,12 @@ function TaskDetail({ id }) {
     }
   }
 
-  const changeStatus = (status) => run(async () => setTask(await tasksApi.changeStatus(id, status)))
+  const changeStatus = (status) =>
+    run(async () => {
+      setTask(await tasksApi.changeStatus(id, status))
+      // A live reload may have finished first with newer data, so ask the server once more.
+      setReloads((n) => n + 1)
+    })
 
   const remove = () => {
     if (!window.confirm(`Delete "${task.title}"? This cannot be undone.`)) return

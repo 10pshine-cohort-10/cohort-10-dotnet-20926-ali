@@ -43,7 +43,7 @@ describe('TaskDetailPage', () => {
   })
 
   it('changes the status', async () => {
-    vi.spyOn(tasksApi, 'get').mockResolvedValue(task)
+    vi.spyOn(tasksApi, 'get').mockResolvedValueOnce(task).mockResolvedValue({ ...task, status: 'Completed' })
     const change = vi.spyOn(tasksApi, 'changeStatus').mockResolvedValue({ ...task, status: 'Completed' })
     open()
 
@@ -51,6 +51,17 @@ describe('TaskDetailPage', () => {
 
     await waitFor(() => expect(screen.getByLabelText('Status').value).toBe('Completed'))
     expect(change).toHaveBeenCalledWith('7', 'Completed')
+  })
+
+  it('shows the newest status when its own answer arrives late', async () => {
+    const newer = { ...task, status: 'InProgress' }
+    vi.spyOn(tasksApi, 'get').mockResolvedValueOnce(task).mockResolvedValue(newer)
+    vi.spyOn(tasksApi, 'changeStatus').mockResolvedValue({ ...task, status: 'Completed' })
+    open()
+
+    fireEvent.change(await screen.findByLabelText('Status'), { target: { value: 'Completed' } })
+
+    await waitFor(() => expect(screen.getByLabelText('Status').value).toBe('InProgress'))
   })
 
   it('deletes only after confirmation', async () => {
