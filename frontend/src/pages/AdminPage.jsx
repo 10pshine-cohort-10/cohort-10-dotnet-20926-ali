@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { categoriesApi, lookupsApi, usersApi } from '../api/client'
 import { useAuth } from '../auth/useAuth'
 
@@ -13,19 +13,26 @@ export default function AdminPage() {
   // It starts on, so that a change cannot be overtaken by the first load either.
   const [busy, setBusy] = useState(true)
 
-  const load = useCallback(
-    () =>
-      Promise.all([usersApi.manage(), lookupsApi.categories()]).then(([people, list]) => {
-        setUsers(people)
-        setCategories(list)
-      }),
-    [],
-  )
+  const latestLoad = useRef(0)
+  const load = useCallback(() => {
+    const request = ++latestLoad.current
+    return Promise.all([usersApi.manage(), lookupsApi.categories()]).then(([people, list]) => {
+      // An older answer must not replace a newer one.
+      if (request !== latestLoad.current) return
+      setUsers(people)
+      setCategories(list)
+    })
+  }, [])
 
   useEffect(() => {
+    // In development the effect runs twice, so only the run that stays may switch the form on.
+    let cancelled = false
     load()
-      .catch((err) => setError(err.message))
-      .finally(() => setBusy(false))
+      .catch((err) => !cancelled && setError(err.message))
+      .finally(() => !cancelled && setBusy(false))
+    return () => {
+      cancelled = true
+    }
   }, [load])
 
   // Makes a change, then reloads so the screen shows what the server has.

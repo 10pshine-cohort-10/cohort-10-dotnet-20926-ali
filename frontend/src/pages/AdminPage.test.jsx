@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { StrictMode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { categoriesApi, lookupsApi, usersApi } from '../api/client'
 import { AuthContext } from '../auth/AuthContext'
@@ -39,6 +40,26 @@ describe('AdminPage', () => {
     open()
 
     expect(screen.getByText('Add').disabled).toBe(true)
+  })
+
+  it('waits for the latest load when the effect runs twice', async () => {
+    let finishLatest
+    lookupsApi.categories
+      .mockResolvedValueOnce([])
+      .mockReturnValueOnce(new Promise((resolve) => (finishLatest = resolve)))
+    render(
+      <StrictMode>
+        <AuthContext.Provider value={{ user: { id: 1 } }}>
+          <AdminPage />
+        </AuthContext.Provider>
+      </StrictMode>,
+    )
+
+    await act(async () => {})
+    expect(screen.getByText('Add').disabled).toBe(true)
+    await act(async () => finishLatest([{ id: 1, name: 'Work' }]))
+
+    expect(screen.getByText('Add').disabled).toBe(false)
   })
 
   it('says a change was saved when only the reload fails', async () => {
