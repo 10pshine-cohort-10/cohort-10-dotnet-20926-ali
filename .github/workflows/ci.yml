@@ -81,6 +81,7 @@ jobs:
         run: |
           echo "Admin__Email=admin@example.com" >> "$GITHUB_ENV"
           password="Aa1-$(openssl rand -hex 12)"
+          echo "::add-mask::$password"
           echo "Admin__Password=$password" >> "$GITHUB_ENV"
           Admin__Email=admin@example.com Admin__Password="$password" \
             nohup dotnet run --no-build --project src/TaskManagement.Api > api.log 2>&1 &
