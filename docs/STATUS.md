@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 17 December 2026
+Last updated: 1 January 2027
 
 - [x] Sprint 0 — foundation and review fixes
 - [x] Project documents

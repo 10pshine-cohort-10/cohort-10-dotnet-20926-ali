@@ -10,7 +10,7 @@
 | Frontend | Vitest + Testing Library | Session, API client, screens |
 | End to end | Playwright | Real browser, API and SQL Server |
 | Smoke | CI script | Migrations and main API paths on real SQL Server |
-| Static | oxlint, SonarQube, CodeRabbit | Code quality |
+| Static | oxlint, SonarQube (Sonar way plus size and complexity rules), CodeRabbit | Code quality |
 
 ## Running
 

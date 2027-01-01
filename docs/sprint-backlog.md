@@ -56,6 +56,7 @@ Stories: US-12 to US-15.
 Stories: US-16, US-17.
 
 - [x] SonarQube analysis and coverage
+- [x] SonarQube rules for C# and JavaScript
 - [x] README, user manual
 - [x] Full regression against the test plan
 
