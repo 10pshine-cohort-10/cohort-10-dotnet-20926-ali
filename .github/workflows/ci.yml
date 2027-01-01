@@ -136,6 +136,8 @@ jobs:
           token=$(curl -sf -u admin:admin -X POST "$SONAR_HOST_URL/api/user_tokens/generate?name=ci" | jq -r .token)
           echo "::add-mask::$token"
           echo "SONAR_TOKEN=$token" >> "$GITHUB_ENV"
+      - name: Set up the rules
+        run: node scripts/sonar-rules.mjs
       - name: Analyse
         run: bash scripts/sonar.sh
       - name: Report

@@ -90,10 +90,12 @@ See the [test plan](docs/test-plan.md). GitHub Actions runs all of them on pushe
 
 ## Code quality
 
-CI analyses C# and JavaScript with SonarQube (default "Sonar way" rules) and fails on any bug, vulnerability or failed quality gate.
-To analyse against your own server:
+CI analyses C# and JavaScript with SonarQube and fails on any bug, vulnerability or failed quality gate.
+The rules are "Sonar way" plus limits on file length, function length and expression complexity, set in
+[`scripts/sonar-rules.mjs`](scripts/sonar-rules.mjs). To analyse against your own server:
 
 ```bash
+SONAR_HOST_URL=http://localhost:9000 SONAR_TOKEN=<admin-token> node scripts/sonar-rules.mjs   # once
 SONAR_HOST_URL=http://localhost:9000 SONAR_TOKEN=<token> bash scripts/sonar.sh
 ```
 
