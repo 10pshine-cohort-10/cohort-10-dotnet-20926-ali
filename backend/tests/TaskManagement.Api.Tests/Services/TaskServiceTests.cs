@@ -65,6 +65,36 @@ public sealed class TaskServiceTests : IDisposable
         Assert.Equal([Creator.Id, Assignee.Id, Stranger.Id], _notifier.Calls[^1].Order());
     }
 
+    /// <summary>Makes every query fail once something has been updated.</summary>
+    private sealed class ReadsFailAfterUpdate : DbCommandInterceptor
+    {
+        private bool _updated;
+
+        public override ValueTask<int> NonQueryExecutedAsync(
+            DbCommand command, CommandExecutedEventData eventData, int result, CancellationToken cancellationToken = default)
+        {
+            _updated = true;
+            return ValueTask.FromResult(result);
+        }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default) =>
+            _updated ? throw new TimeoutException("The database did not answer.") : ValueTask.FromResult(result);
+    }
+
+    [Fact]
+    public async Task ChangeStatus_WhenTheLaterLookupFails_StillSucceedsAndNotifies()
+    {
+        var task = await CreateAsync();
+        await using var db = _database.CreateContext(new ReadsFailAfterUpdate());
+        var service = new TaskService(db, TimeProvider.System, _notifier, NullLogger<TaskService>.Instance);
+
+        var moved = await service.ChangeStatusAsync(Creator, task.Id, TaskItemStatus.Completed);
+
+        Assert.Equal(TaskItemStatus.Completed, moved.Status);
+        Assert.Equal([Creator.Id, Assignee.Id], _notifier.Calls[^1].Order());
+    }
+
     [Fact]
     public async Task Create_SavesAllFields()
     {

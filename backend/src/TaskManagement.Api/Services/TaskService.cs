@@ -125,11 +125,7 @@ public class TaskService(
         logger.LogInformation("User {UserId} moved task {TaskId} to {Status}", caller.Id, id, status);
 
         // Read again: someone the task was reassigned to meanwhile must hear about this change too.
-        var assigneeId = await db.Tasks
-            .Where(t => t.Id == id)
-            .Select(t => t.AssigneeId)
-            .SingleOrDefaultAsync(CancellationToken.None);
-        await NotifyAsync(task.CreatedById, task.AssigneeId, assigneeId);
+        await NotifyAsync(task.CreatedById, task.AssigneeId, await CurrentAssigneeAsync(id));
         return task with { Status = status, UpdatedAt = now };
     }
 
@@ -145,6 +141,23 @@ public class TaskService(
     }
 
     private IQueryable<TaskItem> Visible(Caller caller) => db.Tasks.VisibleTo(caller);
+
+    // Only used to tell one more person about a change that is saved, so a failure is logged and not passed on.
+    private async Task<int?> CurrentAssigneeAsync(int taskId)
+    {
+        try
+        {
+            return await db.Tasks
+                .Where(t => t.Id == taskId)
+                .Select(t => t.AssigneeId)
+                .SingleOrDefaultAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not look up who task {TaskId} is assigned to", taskId);
+            return null;
+        }
+    }
 
     // The change is saved by now, so the message is sent even if the request is cancelled.
     private Task NotifyAsync(params int?[] userIds) =>
