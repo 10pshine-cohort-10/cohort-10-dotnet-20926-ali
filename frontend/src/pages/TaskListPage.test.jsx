@@ -139,7 +139,7 @@ describe('TaskListPage', () => {
   })
 
   it('loads afresh when a filter is changed and changed back', async () => {
-    vi.spyOn(tasksApi, 'list')
+    const list = vi.spyOn(tasksApi, 'list')
       .mockResolvedValueOnce({ items: [task], total: 25 })
       .mockReturnValue(new Promise(() => {}))
     open()
@@ -151,6 +151,8 @@ describe('TaskListPage', () => {
     expect(screen.getByText('Loading…')).toBeTruthy()
     expect(screen.queryByText('Fix login')).toBeNull()
     expect(screen.queryByText('Previous')).toBeNull()
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
+    expect(list.mock.lastCall[0]).toEqual({ pageSize: 10 })
   })
 
   it('says when nothing matches', async () => {
