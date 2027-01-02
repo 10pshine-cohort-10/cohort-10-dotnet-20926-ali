@@ -1,7 +1,9 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthContext'
+import AdminRoute from './components/AdminRoute'
 import Layout from './components/Layout'
 import ProtectedRoute from './components/ProtectedRoute'
+import AdminPage from './pages/AdminPage'
 import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
 import NotFoundPage from './pages/NotFoundPage'
@@ -14,7 +16,8 @@ import TaskListPage from './pages/TaskListPage'
 export default function App() {
   return (
     <AuthProvider>
-      <BrowserRouter>
+      {/* Without this the search box, whose text lives in the URL, moves the cursor to the end. */}
+      <BrowserRouter useTransitions={false}>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/signup" element={<SignupPage />} />
@@ -28,6 +31,9 @@ export default function App() {
               <Route path="/tasks/:id" element={<TaskDetailPage />} />
               <Route path="/tasks/:id/edit" element={<TaskFormPage />} />
               <Route path="/profile" element={<ProfilePage />} />
+              <Route element={<AdminRoute />}>
+                <Route path="/admin" element={<AdminPage />} />
+              </Route>
             </Route>
           </Route>
 

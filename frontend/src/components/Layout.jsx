@@ -2,12 +2,12 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 
 export default function Layout() {
-  const { user, logout } = useAuth()
+  const { user, isAdmin, logout } = useAuth()
   const navigate = useNavigate()
 
   const handleLogout = () => {
     logout()
-    navigate('/login')
+    void navigate('/login')
   }
 
   return (
@@ -19,6 +19,7 @@ export default function Layout() {
           <NavLink to="/tasks" end>Tasks</NavLink>
           <NavLink to="/tasks/new">New task</NavLink>
           <NavLink to="/profile">Profile</NavLink>
+          {isAdmin && <NavLink to="/admin">Admin</NavLink>}
         </nav>
         <span className="user">
           {user?.fullName} ({user?.role})

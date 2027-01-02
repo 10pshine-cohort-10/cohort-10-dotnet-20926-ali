@@ -51,6 +51,54 @@ describe('TaskListPage', () => {
     expect(screen.getByRole('alert').textContent).toContain('No users')
   })
 
+  it('does not leave rows on screen while other filters load', async () => {
+    vi.spyOn(tasksApi, 'list')
+      .mockResolvedValueOnce({ items: [task], total: 1 })
+      .mockReturnValue(new Promise(() => {}))
+    open()
+    await screen.findByText('Fix login')
+
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'Pending' } })
+
+    expect(screen.queryByText('Fix login')).toBeNull()
+    expect(screen.getByText('Loading…')).toBeTruthy()
+  })
+
+  it('goes back a page, keeping the filters, when a page fails to load', async () => {
+    const list = vi.spyOn(tasksApi, 'list').mockRejectedValue(new Error('Network problem'))
+    open('/tasks?status=Pending&page=2')
+    await screen.findByText('Network problem')
+
+    fireEvent.click(screen.getByText('Previous'))
+
+    await waitFor(() => expect(list.mock.lastCall[0]).toEqual({ status: 'Pending', page: '1', pageSize: 10 }))
+  })
+
+  it('shows no pager while a page loads', () => {
+    vi.spyOn(tasksApi, 'list').mockReturnValue(new Promise(() => {}))
+    open('/tasks?page=2')
+
+    expect(screen.getByText('Loading…')).toBeTruthy()
+    expect(screen.queryByText('Previous')).toBeNull()
+  })
+
+  it('loads afresh when a filter is changed and changed back', async () => {
+    const list = vi.spyOn(tasksApi, 'list')
+      .mockResolvedValueOnce({ items: [task], total: 25 })
+      .mockReturnValue(new Promise(() => {}))
+    open()
+    await screen.findByText('Fix login')
+
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'Pending' } })
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: '' } })
+
+    expect(screen.getByText('Loading…')).toBeTruthy()
+    expect(screen.queryByText('Fix login')).toBeNull()
+    expect(screen.queryByText('Previous')).toBeNull()
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(2))
+    expect(list.mock.lastCall[0]).toEqual({ pageSize: 10 })
+  })
+
   it('says when nothing matches', async () => {
     vi.spyOn(tasksApi, 'list').mockResolvedValue({ items: [], total: 0 })
     open('/tasks?search=zzz')

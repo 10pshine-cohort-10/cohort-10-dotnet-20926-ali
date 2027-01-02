@@ -9,12 +9,22 @@ const PAGE_SIZE = 10
 export default function TaskListPage() {
   // Filters live in the URL, so they survive "back" and can be linked to.
   const [params, setParams] = useSearchParams()
-  const [result, setResult] = useState(null)
-  const [error, setError] = useState(null)
+  // Each answer keeps the query it was for, so that it is never shown under other filters.
+  const [loaded, setLoaded] = useState(null)
+  const [failure, setFailure] = useState(null)
   const [lookups, setLookups] = useState({ users: [], categories: [] })
   const [lookupError, setLookupError] = useState(null)
   const page = Number(params.get('page')) || 1
   const query = params.toString()
+  // A change of filters drops what was loaded, so that changing back cannot show an old copy.
+  const [shownQuery, setShownQuery] = useState(query)
+  if (shownQuery !== query) {
+    setShownQuery(query)
+    setLoaded(null)
+    setFailure(null)
+  }
+  const result = loaded?.query === query ? loaded : null
+  const error = failure?.query === query ? failure.message : null
 
   useEffect(() => {
     let cancelled = false
@@ -34,10 +44,10 @@ export default function TaskListPage() {
         .list({ ...Object.fromEntries(new URLSearchParams(query)), pageSize: PAGE_SIZE })
         .then((data) => {
           if (cancelled) return
-          setResult(data)
-          setError(null)
+          setLoaded({ ...data, query })
+          setFailure(null)
         })
-        .catch((err) => !cancelled && setError(err.message))
+        .catch((err) => !cancelled && setFailure({ query, message: err.message }))
     }, 250)
     return () => {
       cancelled = true
@@ -59,6 +69,8 @@ export default function TaskListPage() {
 
   const filtered = FILTERS.some((name) => params.has(name))
   const pages = result ? Math.max(1, Math.ceil(result.total / PAGE_SIZE)) : 1
+  // Hidden while loading. After a failed load it stays, so that there is a way back.
+  const paged = result ? pages > 1 || page > 1 : Boolean(error) && page > 1
 
   const filter = (name, label, options) => (
     <label>
@@ -119,13 +131,14 @@ export default function TaskListPage() {
         </div>
       )}
 
-      {(pages > 1 || page > 1) && (
+      {paged && (
         <div className="actions pager">
-          <button type="button" disabled={page <= 1} onClick={() => change('page', String(Math.min(page - 1, pages)))}>
+          <button type="button" disabled={page <= 1}
+            onClick={() => change('page', String(result ? Math.min(page - 1, pages) : page - 1))}>
             Previous
           </button>
-          <span>Page {page} of {pages}</span>
-          <button type="button" disabled={page >= pages} onClick={() => change('page', String(page + 1))}>
+          {result && <span>Page {page} of {pages}</span>}
+          <button type="button" disabled={!result || page >= pages} onClick={() => change('page', String(page + 1))}>
             Next
           </button>
         </div>

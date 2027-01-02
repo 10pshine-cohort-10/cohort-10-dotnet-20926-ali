@@ -1,28 +1,34 @@
 #!/usr/bin/env bash
-# Starts the API and walks through sign-up, login and the dashboard. Run from backend/.
+# Calls a running API to check the main paths on a real SQL Server.
 set -euo pipefail
 
-# A different port each run, so another run or a local API is not picked up by mistake.
-# The IPv4 address, not localhost, so that the API fails to start if the port is taken.
-base=http://127.0.0.1:${SMOKE_PORT:-$((20000 + RANDOM % 20000))}
+base=http://localhost:5014
+json='Content-Type: application/json'
 # No request may hang the run.
 curl() { command curl --connect-timeout 5 --max-time 30 "$@"; }
-log=$(mktemp)
-dotnet run --no-build --project src/TaskManagement.Api -- --urls "$base" >"$log" 2>&1 &
-api=$!
-trap 'kill $api 2>/dev/null || true; cat "$log"; rm -f "$log"' EXIT
 
-# Only the API started here writes to this log, so this line shows that it is the one on the port.
 ready=false
 for _ in $(seq 30); do
-  kill -0 $api 2>/dev/null || { echo "API stopped while starting" >&2; exit 1; }
-  if grep -qF "Now listening on: $base" "$log"; then ready=true; break; fi
+  if curl -sf "$base/health" >/dev/null; then ready=true; break; fi
   sleep 2
 done
-$ready || { echo "API did not start listening" >&2; exit 1; }
-curl -sf "$base/health" >/dev/null
+$ready || { echo "API did not become healthy" >&2; exit 1; }
 
 user='{"fullName":"Smoke Test","email":"smoke-'"$(date +%s)-$RANDOM"'@example.com","password":"Passw0rd!"}'
-curl -sf -H 'Content-Type: application/json' -d "$user" "$base/api/auth/register" >/dev/null
-token=$(curl -sf -H 'Content-Type: application/json' -d "$user" "$base/api/auth/login" | jq -r .token)
-curl -sf -H "Authorization: Bearer $token" "$base/api/tasks/summary" | jq -e '.total == 0'
+curl -sf -H "$json" -d "$user" "$base/api/auth/register" >/dev/null
+token=$(curl -sf -H "$json" -d "$user" "$base/api/auth/login" | jq -r .token)
+auth="Authorization: Bearer $token"
+
+curl -sf -H "$auth" "$base/api/tasks/summary" | jq -e '.total == 0'
+
+task='{"title":"100% [done] _ok","priority":"High","dueDate":"2027-01-11","categoryId":1}'
+id=$(curl -sf -H "$auth" -H "$json" -d "$task" "$base/api/tasks" | jq -r .id)
+
+# Wildcard characters must be searched as typed on SQL Server too.
+curl -sf -G -H "$auth" --data-urlencode 'search=% [done] _' "$base/api/tasks" | jq -e '.total == 1'
+curl -sf -G -H "$auth" --data-urlencode 'search=%x' "$base/api/tasks" | jq -e '.total == 0'
+curl -sf -H "$auth" "$base/api/tasks/$id" | jq -e '.dueDate == "2027-01-11" and (.createdAt | endswith("Z"))'
+curl -sf -X PATCH -H "$auth" -H "$json" -d '{"status":"Completed"}' "$base/api/tasks/$id/status" >/dev/null
+curl -sf -H "$auth" "$base/api/tasks?status=Completed&page=1&pageSize=1" | jq -e '.total == 1'
+curl -sf -X DELETE -H "$auth" "$base/api/tasks/$id"
+curl -sf -H "$auth" "$base/api/users/me" | jq -e '.role == "User"'
