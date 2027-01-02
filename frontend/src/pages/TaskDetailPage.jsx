@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { tasksApi } from '../api/client'
+import { useTaskUpdates } from '../api/useTaskUpdates'
 import { STATUSES, formatDay, isOverdue, statusLabel } from '../utils/format'
 
 export default function TaskDetailPage() {
@@ -11,19 +12,44 @@ export default function TaskDetailPage() {
 function TaskDetail({ id }) {
   const navigate = useNavigate()
   const [task, setTask] = useState(null)
+  const [loadError, setLoadError] = useState(null)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const version = useTaskUpdates()
+  const [reloads, setReloads] = useState(0)
+  const shown = useRef(0)
+  const mounted = useRef(true)
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
     tasksApi
       .get(id)
-      .then((data) => !cancelled && setTask(data))
-      .catch((err) => !cancelled && setError(err.message))
+      .then((data) => {
+        if (cancelled) return
+        shown.current += 1
+        setTask(data)
+        setLoadError(null)
+      })
+      .catch((err) => {
+        if (cancelled) return
+        // Deleted or no longer shared: stop showing the old copy.
+        if (err.status === 404) {
+          shown.current += 1
+          setTask(null)
+        }
+        setLoadError(err.message)
+      })
     return () => {
       cancelled = true
     }
-  }, [id])
+  }, [id, version, reloads])
 
   const run = async (action) => {
     setError(null)
@@ -37,21 +63,31 @@ function TaskDetail({ id }) {
     }
   }
 
-  const changeStatus = (status) => run(async () => setTask(await tasksApi.changeStatus(id, status)))
+  const changeStatus = (status) =>
+    run(async () => {
+      const before = shown.current
+      const saved = await tasksApi.changeStatus(id, status)
+      // A reload that finished meanwhile may be newer than this answer, so it is not overwritten.
+      if (shown.current === before) setTask(saved)
+      setReloads((n) => n + 1)
+    })
 
   const remove = () => {
     if (!window.confirm(`Delete "${task.title}"? This cannot be undone.`)) return
-    run(async () => {
+    void run(async () => {
       await tasksApi.remove(id)
-      navigate('/tasks')
+      // The user may have moved on to another page while this was deleting.
+      if (mounted.current) void navigate('/tasks')
     })
   }
+
+  const message = error ?? loadError
 
   return (
     <section>
       <p><Link to="/tasks">‹ Back to tasks</Link></p>
-      {error && <p className="error" role="alert">{error}</p>}
-      {!task && !error && <p className="muted">Loading…</p>}
+      {message && <p className="error" role="alert">{message}</p>}
+      {!task && !message && <p className="muted">Loading…</p>}
       {task && (
         <>
           <div className="page-head">

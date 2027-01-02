@@ -19,13 +19,13 @@ public record DashboardSummaryDto(int Total, int Pending, int InProgress, int Co
 public record TaskRequest(
     [Required, StringLength(200)] string Title,
     [StringLength(2000)] string? Description = null,
-    TaskPriority Priority = TaskPriority.Medium,
-    TaskItemStatus Status = TaskItemStatus.Pending,
+    [EnumDataType(typeof(TaskPriority))] TaskPriority Priority = TaskPriority.Medium,
+    [EnumDataType(typeof(TaskItemStatus))] TaskItemStatus Status = TaskItemStatus.Pending,
     DateOnly? DueDate = null,
     int? CategoryId = null,
     int? AssigneeId = null);
 
-public record TaskStatusRequest([Required] TaskItemStatus? Status);
+public record TaskStatusRequest([Required, EnumDataType(typeof(TaskItemStatus))] TaskItemStatus? Status);
 
 /// <summary>One task, with what the caller is allowed to do with it.</summary>
 public record TaskDetailDto(

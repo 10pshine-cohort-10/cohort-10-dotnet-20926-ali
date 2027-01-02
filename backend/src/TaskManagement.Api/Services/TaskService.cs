@@ -6,18 +6,20 @@ using TaskManagement.Api.Exceptions;
 
 namespace TaskManagement.Api.Services;
 
-public class TaskService(AppDbContext db, TimeProvider timeProvider, ILogger<TaskService> logger) : ITaskService
+public class TaskService(
+    AppDbContext db,
+    TimeProvider timeProvider,
+    ITaskNotifier notifier,
+    ILogger<TaskService> logger) : ITaskService
 {
     public async Task<PagedResult<TaskSummaryDto>> ListAsync(Caller caller, TaskQuery query, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        var matches = Filter(Visible(caller).AsNoTracking(), query);
+        var matches = Visible(caller).AsNoTracking().Matching(query);
         var total = await matches.CountAsync(cancellationToken);
         var items = await matches
-            .OrderBy(t => t.DueDate == null)
-            .ThenBy(t => t.DueDate)
-            .ThenBy(t => t.Id)
+            .InListOrder()
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
             .Select(t => new TaskSummaryDto(
@@ -80,9 +82,10 @@ public class TaskService(AppDbContext db, TimeProvider timeProvider, ILogger<Tas
         };
         Apply(task, request);
         db.Tasks.Add(task);
-        await db.SaveChangesAsync(cancellationToken);
+        await SaveAsync(request, cancellationToken);
 
         logger.LogInformation("User {UserId} created task {TaskId}", caller.Id, task.Id);
+        await NotifyAsync(task.CreatedById, task.AssigneeId);
         return await GetAsync(caller, task.Id, cancellationToken);
     }
 
@@ -92,11 +95,13 @@ public class TaskService(AppDbContext db, TimeProvider timeProvider, ILogger<Tas
         var task = await FindOwnedAsync(caller, id, cancellationToken);
         await CheckReferencesAsync(request, cancellationToken);
 
+        var previousAssigneeId = task.AssigneeId;
         Apply(task, request);
         task.UpdatedAt = Now();
-        await db.SaveChangesAsync(cancellationToken);
+        await SaveAsync(request, cancellationToken);
 
         logger.LogInformation("User {UserId} updated task {TaskId}", caller.Id, id);
+        await NotifyAsync(task.CreatedById, task.AssigneeId, previousAssigneeId);
         return await GetAsync(caller, id, cancellationToken);
     }
 
@@ -118,6 +123,9 @@ public class TaskService(AppDbContext db, TimeProvider timeProvider, ILogger<Tas
         }
 
         logger.LogInformation("User {UserId} moved task {TaskId} to {Status}", caller.Id, id, status);
+
+        // Read again: someone the task was reassigned to meanwhile must hear about this change too.
+        await NotifyAsync(task.CreatedById, task.AssigneeId, await CurrentAssigneeAsync(id));
         return task with { Status = status, UpdatedAt = now };
     }
 
@@ -129,56 +137,31 @@ public class TaskService(AppDbContext db, TimeProvider timeProvider, ILogger<Tas
         await db.SaveChangesAsync(cancellationToken);
 
         logger.LogInformation("User {UserId} deleted task {TaskId}", caller.Id, id);
+        await NotifyAsync(task.CreatedById, task.AssigneeId);
     }
 
-    /// <summary>Admins see every task; others see tasks they created or are assigned to.</summary>
-    private IQueryable<TaskItem> Visible(Caller caller)
+    private IQueryable<TaskItem> Visible(Caller caller) => db.Tasks.VisibleTo(caller);
+
+    // Only used to tell one more person about a change that is saved, so a failure is logged and not passed on.
+    private async Task<int?> CurrentAssigneeAsync(int taskId)
     {
-        ArgumentNullException.ThrowIfNull(caller);
-
-        return caller.IsAdmin
-            ? db.Tasks
-            : db.Tasks.Where(t => t.CreatedById == caller.Id || t.AssigneeId == caller.Id);
+        try
+        {
+            return await db.Tasks
+                .Where(t => t.Id == taskId)
+                .Select(t => t.AssigneeId)
+                .SingleOrDefaultAsync(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Could not look up who task {TaskId} is assigned to", taskId);
+            return null;
+        }
     }
 
-    private static IQueryable<TaskItem> Filter(IQueryable<TaskItem> tasks, TaskQuery query)
-    {
-        if (!string.IsNullOrWhiteSpace(query.Search))
-        {
-            var pattern = $"%{EscapeLike(query.Search.Trim())}%";
-            tasks = tasks.Where(t => EF.Functions.Like(t.Title, pattern, "\\")
-                || (t.Description != null && EF.Functions.Like(t.Description, pattern, "\\")));
-        }
-
-        if (query.Status is { } status)
-        {
-            tasks = tasks.Where(t => t.Status == status);
-        }
-
-        if (query.Priority is { } priority)
-        {
-            tasks = tasks.Where(t => t.Priority == priority);
-        }
-
-        if (query.CategoryId is { } categoryId)
-        {
-            tasks = tasks.Where(t => t.CategoryId == categoryId);
-        }
-
-        if (query.AssigneeId is { } assigneeId)
-        {
-            tasks = tasks.Where(t => t.AssigneeId == assigneeId);
-        }
-
-        return tasks;
-    }
-
-    // Typed wildcards are searched for as ordinary characters.
-    private static string EscapeLike(string text) => text
-        .Replace("\\", "\\\\")
-        .Replace("%", "\\%")
-        .Replace("_", "\\_")
-        .Replace("[", "\\[");
+    // The change is saved by now, so the message is sent even if the request is cancelled.
+    private Task NotifyAsync(params int?[] userIds) =>
+        notifier.TasksChangedAsync([.. userIds.OfType<int>().Distinct()], CancellationToken.None);
 
     // A task the caller cannot see is reported as missing, so its existence is not revealed.
     private async Task<TaskItem> FindVisibleAsync(Caller caller, int id, CancellationToken cancellationToken) =>
@@ -190,6 +173,20 @@ public class TaskService(AppDbContext db, TimeProvider timeProvider, ILogger<Tas
         return caller.IsAdmin || task.CreatedById == caller.Id
             ? task
             : throw new ForbiddenException("Only the task creator or an admin can do this.");
+    }
+
+    private async Task SaveAsync(TaskRequest request, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // A category may have been deleted after it was checked; this then says so.
+            await CheckReferencesAsync(request, cancellationToken);
+            throw;
+        }
     }
 
     private async Task CheckReferencesAsync(TaskRequest request, CancellationToken cancellationToken)

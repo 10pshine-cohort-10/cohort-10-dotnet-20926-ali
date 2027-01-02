@@ -75,7 +75,7 @@ function TaskForm({ id }) {
     try {
       await (id ? tasksApi.update(id, toRequest(form)) : tasksApi.create(toRequest(form)))
       // The user may have moved on to another page while this was saving.
-      if (mounted.current) navigate('/tasks')
+      if (mounted.current) void navigate('/tasks')
     } catch (err) {
       setError(err.message)
       setSaving(false)

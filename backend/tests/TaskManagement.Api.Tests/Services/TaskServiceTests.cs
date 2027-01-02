@@ -1,4 +1,6 @@
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using TaskManagement.Api.Data;
 using TaskManagement.Api.Dtos;
@@ -19,6 +21,7 @@ public sealed class TaskServiceTests : IDisposable
     private readonly TestDatabase _database = new();
     private readonly AppDbContext _db;
     private readonly TaskService _service;
+    private readonly FakeNotifier _notifier = new();
 
     public TaskServiceTests()
     {
@@ -29,7 +32,7 @@ public sealed class TaskServiceTests : IDisposable
         }
 
         _db.SaveChanges();
-        _service = new TaskService(_db, TimeProvider.System, NullLogger<TaskService>.Instance);
+        _service = new TaskService(_db, TimeProvider.System, _notifier, NullLogger<TaskService>.Instance);
     }
 
     private Task<TaskDetailDto> CreateAsync(string title = "Write report") =>
@@ -37,6 +40,60 @@ public sealed class TaskServiceTests : IDisposable
 
     private Task<PagedResult<TaskSummaryDto>> ListAsync(Caller caller, TaskQuery? query = null) =>
         _service.ListAsync(caller, query ?? new TaskQuery());
+
+    /// <summary>Reassigns the task just before the status is written, like a second request would.</summary>
+    private sealed class CompetingReassignment(TestDatabase database, int assigneeId) : DbCommandInterceptor
+    {
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            await using var other = database.CreateContext();
+            await other.Tasks.ExecuteUpdateAsync(set => set.SetProperty(t => t.AssigneeId, assigneeId), cancellationToken);
+            return result;
+        }
+    }
+
+    [Fact]
+    public async Task ChangeStatus_WhenReassignedMeanwhile_TellsTheNewAssigneeToo()
+    {
+        var task = await CreateAsync();
+        await using var db = _database.CreateContext(new CompetingReassignment(_database, Stranger.Id));
+        var service = new TaskService(db, TimeProvider.System, _notifier, NullLogger<TaskService>.Instance);
+
+        await service.ChangeStatusAsync(Creator, task.Id, TaskItemStatus.Completed);
+
+        Assert.Equal([Creator.Id, Assignee.Id, Stranger.Id], _notifier.Calls[^1].Order());
+    }
+
+    /// <summary>Makes every query fail once something has been updated.</summary>
+    private sealed class ReadsFailAfterUpdate : DbCommandInterceptor
+    {
+        private bool _updated;
+
+        public override ValueTask<int> NonQueryExecutedAsync(
+            DbCommand command, CommandExecutedEventData eventData, int result, CancellationToken cancellationToken = default)
+        {
+            _updated = true;
+            return ValueTask.FromResult(result);
+        }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default) =>
+            _updated ? throw new TimeoutException("The database did not answer.") : ValueTask.FromResult(result);
+    }
+
+    [Fact]
+    public async Task ChangeStatus_WhenTheLaterLookupFails_StillSucceedsAndNotifies()
+    {
+        var task = await CreateAsync();
+        await using var db = _database.CreateContext(new ReadsFailAfterUpdate());
+        var service = new TaskService(db, TimeProvider.System, _notifier, NullLogger<TaskService>.Instance);
+
+        var moved = await service.ChangeStatusAsync(Creator, task.Id, TaskItemStatus.Completed);
+
+        Assert.Equal(TaskItemStatus.Completed, moved.Status);
+        Assert.Equal([Creator.Id, Assignee.Id], _notifier.Calls[^1].Order());
+    }
 
     [Fact]
     public async Task Create_SavesAllFields()
@@ -55,6 +112,40 @@ public sealed class TaskServiceTests : IDisposable
         Assert.Equal("Creator", task.CreatedByName);
         Assert.Equal(DateTimeKind.Utc, task.CreatedAt.Kind);
         Assert.True(task.CanEdit);
+    }
+
+    [Fact]
+    public async Task Changes_AreAnnouncedToEveryoneInvolved()
+    {
+        var task = await CreateAsync();
+        await _service.UpdateAsync(Creator, task.Id, new TaskRequest("Moved", AssigneeId: Stranger.Id));
+        await _service.DeleteAsync(Creator, task.Id);
+
+        Assert.Equal(
+            [[Creator.Id, Assignee.Id], [Creator.Id, Stranger.Id, Assignee.Id], [Creator.Id, Stranger.Id]],
+            _notifier.Calls.Select(ids => ids.ToArray()));
+    }
+
+    /// <summary>Deletes the chosen category just before the service saves, like an admin would.</summary>
+    internal sealed class CategoryDeleted(TestDatabase database) : SaveChangesInterceptor
+    {
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            await using var other = database.CreateContext();
+            await other.Categories.Where(c => c.Id == 1).ExecuteDeleteAsync(cancellationToken);
+            return result;
+        }
+    }
+
+    [Fact]
+    public async Task Create_WhenTheCategoryIsDeletedDuringSave_ThrowsBadRequest()
+    {
+        await using var db = _database.CreateContext(new CategoryDeleted(_database));
+        var service = new TaskService(db, TimeProvider.System, _notifier, NullLogger<TaskService>.Instance);
+
+        await Assert.ThrowsAsync<BadRequestException>(() =>
+            service.CreateAsync(Creator, new TaskRequest("Task", CategoryId: 1)));
     }
 
     [Theory]

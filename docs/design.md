@@ -85,12 +85,20 @@ All routes except register, login and health need a bearer token.
 | GET | `/api/users` | People a task can be assigned to | 1 |
 | GET | `/api/categories` | Categories | 1 |
 | GET | `/api/users/me` | Profile | 3 |
+| GET | `/api/users/manage` | Users with roles (Admin) | 3 |
 | PUT | `/api/users/{id}/role` | Change role (Admin) | 3 |
-| POST, PUT, DELETE | `/api/categories` | Manage categories (Admin) | 3 |
-| GET, POST | `/api/tasks/export`, `/api/tasks/import` | CSV | 5 |
+| POST | `/api/categories` | Add a category (Admin) | 3 |
+| PUT, DELETE | `/api/categories/{id}` | Rename or delete a category (Admin) | 3 |
+| GET | `/api/tasks/export` | Download tasks as CSV; same filters as the list | 5 |
+| POST | `/api/tasks/import` | Upload a CSV file (form field `file`) | 5 |
+| WebSocket | `/hubs/tasks` | SignalR: announces `tasksChanged` | 5 |
 
 ## Cross-cutting
 
-- **Authentication:** JWT signed with HMAC SHA-256; the key comes from user secrets or `Jwt__Key`.
+- **Authentication:** JWT signed with HMAC SHA-256; the key comes from user secrets or `Jwt__Key`. A token is refused once the user's stored role differs from the one in it.
+- **First admin:** created at startup from `Admin:Email` and `Admin:Password`, if set.
+- **Rate limit:** 10 sign-in calls per minute per address, then `429`.
 - **Errors:** one middleware maps `AppException` types to 400, 401, 403, 404 and 409; anything else is 500 without details outside Development.
+- **CSV:** columns Title, Description, Priority, Status, DueDate, Category, Assignee. Only Title is required. Up to 500 rows and 1 MB. Valid rows are saved; the others are reported with their row number. Cells that a spreadsheet would run as formulas are prefixed with an apostrophe.
+- **Live updates:** after a change, the server sends `tasksChanged` to the creator, the assignees and admins. The message holds no data; browsers reload through the API, so permissions apply. The hub accepts the token in the query string, which request logs leave out.
 - **Logging:** Serilog to console and a daily file through an async sink; one line per request plus named events (register, login, task changes).

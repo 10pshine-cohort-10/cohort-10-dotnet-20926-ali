@@ -10,21 +10,24 @@ using TaskManagement.Api.Data;
 
 namespace TaskManagement.Api.Tests.Infrastructure;
 
-/// <summary>Runs the real API against an in-memory SQLite database.</summary>
+/// <summary>Runs the real API against a throwaway SQLite database.</summary>
 public class ApiFactory : WebApplicationFactory<Program>
 {
-    private readonly SqliteConnection _connection = new("DataSource=:memory:");
+    // A file rather than memory, so requests running side by side each get their own connection.
+    private readonly string _database = Path.Combine(Path.GetTempPath(), $"tasks-{Guid.NewGuid():N}.db");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        _connection.Open();
         builder.UseEnvironment("Testing");
         builder.UseSetting("Jwt:Key", "integration-test-signing-key-0123456789");
+        builder.UseSetting("RateLimiting:AuthPerMinute", "1000");
+        // An admin configured on this machine must not be seeded before the schema exists.
+        builder.UseSetting("Admin:Email", "");
         builder.ConfigureServices(services =>
         {
             services.RemoveAll<DbContextOptions<AppDbContext>>();
             services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
-            services.AddDbContext<AppDbContext>(options => options.UseSqlite(_connection));
+            services.AddDbContext<AppDbContext>(options => options.UseSqlite($"Data Source={_database}"));
         });
     }
 
@@ -41,7 +44,8 @@ public class ApiFactory : WebApplicationFactory<Program>
         base.Dispose(disposing);
         if (disposing)
         {
-            _connection.Dispose();
+            SqliteConnection.ClearAllPools();
+            File.Delete(_database);
         }
     }
 }
