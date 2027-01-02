@@ -7,8 +7,8 @@ categories and due dates, and track them on a dashboard. Admins see every task;
 regular users see the tasks assigned to or created by them.
 
 > **Status:** sign-up and log-in with roles, task create, edit, delete and assignment, the
-> dashboard, and the task list with search, filters and detail are in place. Profile and admin
-> screens, the SonarQube gate and extras come in follow-up branches.
+> dashboard, the task list with search, filters and detail, and the profile and admin screens are
+> in place. The SonarQube gate and extras come in follow-up branches.
 
 Project documents (requirements, design, wireframes, backlogs, test plan) are in [docs/](docs/README.md).
 
@@ -29,13 +29,13 @@ backend/
   dotnet-tools.json                  # local dotnet-ef tool
   src/TaskManagement.Api/
     Auth/                            # JWT settings, token service, role names
-    Controllers/                     # AuthController, TasksController
+    Controllers/                     # Auth, tasks, users, categories
     Data/                            # AppDbContext + EF Core migrations
     Dtos/
     Entities/                        # User, TaskItem, Category, enums
     Exceptions/                      # AppException types mapped to HTTP status codes
     Middleware/                      # Global exception handling (ProblemDetails)
-    Services/                        # AuthService
+    Services/                        # Business rules
   tests/TaskManagement.Api.Tests/    # xUnit tests
 frontend/                            # React (Vite) client
 sonar-project.properties
@@ -122,18 +122,25 @@ has ready-made requests (VS Code REST Client / Visual Studio / Rider).
 | POST   | `/api/tasks`          | bearer token    | Create a task |
 | PATCH  | `/api/tasks/{id}/status` | bearer token | Change status |
 | GET    | `/api/users`, `/api/categories` | bearer token | Lists for the task form |
+| GET    | `/api/users/me`       | bearer token    | Profile |
+| GET, PUT | `/api/users/manage`, `/api/users/{id}/role` | Admin | Users and roles |
+| POST   | `/api/categories`     | Admin           | Add a category |
+| PUT, DELETE | `/api/categories/{id}` | Admin      | Rename or delete a category |
 
 Errors are returned as RFC 7807 `application/problem+json` by `ExceptionHandlingMiddleware`.
 
-### Making a user an admin
+### Creating the first admin
 
-Sign-ups always get the `User` role. Until an admin-management endpoint exists, promote a user in SQL:
+Sign-ups get the `User` role. Set these before the first run and the API creates an admin account at startup:
 
-```sql
-UPDATE Users SET Role = 'Admin' WHERE Email = 'you@example.com';
+```bash
+dotnet user-secrets set "Admin:Email" "admin@example.com" --project src/TaskManagement.Api
+dotnet user-secrets set "Admin:Password" "<at-least-8-characters>" --project src/TaskManagement.Api
 ```
 
-Log in again afterwards so the new role is in the token.
+An existing account is never promoted this way. That admin can change other roles on the Admin screen.
+
+Sign-in calls are limited to 10 per minute per address (`RateLimiting:AuthPerMinute`).
 
 ### Adding a migration
 
@@ -182,7 +189,8 @@ so start the backend first. To call a different API, copy `.env.example` to `.en
 | `/tasks/new`  | New task |
 | `/tasks/:id/edit` | Edit task |
 | `/tasks/:id`  | Task detail: status, edit, delete |
-| `/profile`    | User profile |
+| `/profile`    | User profile and log out |
+| `/admin`      | Roles and categories (Admin) |
 
 Other scripts: `npm test`, `npm run build`, `npm run lint`, `npm run preview`.
 
@@ -219,6 +227,6 @@ dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
 - [x] Serilog logging and global exception handling
 - [x] JWT register/login with Admin/User roles
 - [x] Task CRUD with assignment, priorities, categories and due dates
-- [ ] Category management and admin user management
+- [x] Category management and admin user management
 - [x] Full React dashboard, task list filters, task forms
 - [ ] More unit and integration tests, SonarQube quality gate

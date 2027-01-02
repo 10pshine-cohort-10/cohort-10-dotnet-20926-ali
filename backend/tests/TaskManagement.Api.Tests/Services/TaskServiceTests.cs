@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using TaskManagement.Api.Data;
 using TaskManagement.Api.Dtos;
@@ -55,6 +56,28 @@ public sealed class TaskServiceTests : IDisposable
         Assert.Equal("Creator", task.CreatedByName);
         Assert.Equal(DateTimeKind.Utc, task.CreatedAt.Kind);
         Assert.True(task.CanEdit);
+    }
+
+    /// <summary>Deletes the chosen category just before the service saves, like an admin would.</summary>
+    private sealed class CategoryDeleted(TestDatabase database) : SaveChangesInterceptor
+    {
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            await using var other = database.CreateContext();
+            await other.Categories.Where(c => c.Id == 1).ExecuteDeleteAsync(cancellationToken);
+            return result;
+        }
+    }
+
+    [Fact]
+    public async Task Create_WhenTheCategoryIsDeletedDuringSave_ThrowsBadRequest()
+    {
+        await using var db = _database.CreateContext(new CategoryDeleted(_database));
+        var service = new TaskService(db, TimeProvider.System, NullLogger<TaskService>.Instance);
+
+        await Assert.ThrowsAsync<BadRequestException>(() =>
+            service.CreateAsync(Creator, new TaskRequest("Task", CategoryId: 1)));
     }
 
     [Theory]
